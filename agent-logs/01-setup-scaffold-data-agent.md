@@ -1223,7 +1223,7 @@ requirements.txt
 
 **→ PowerShell** Remove the hardcoded Gemini key from the notebook
 ```
-$p="team-repo\notebooks\prototype_gemini.ipynb"; $t=[IO.File]::ReadAllText($p); $k='\"AQ.Ab8RN6ICKgtiKu2xdewmI13bCsescVvIoFf5TUwc6n3L-llBnA\"'; ([regex]::Matches($t,[regex]::Escape($k))).Count; $t=$t.Replace($k,'os.environ[\"GEMINI_API_KEY\"]'); [IO.File]::WriteAllText($p,$t,(New-Object Text.UTF8Encoding $false)); ([regex]::Matches($t,'AQ\.Ab8')).Count
+$p="team-repo\notebooks\prototype_gemini.ipynb"; $t=[IO.File]::ReadAllText($p); $k='\"[REDACTED-GEMINI-KEY]\"'; ([regex]::Matches($t,[regex]::Escape($k))).Count; $t=$t.Replace($k,'os.environ[\"GEMINI_API_KEY\"]'); [IO.File]::WriteAllText($p,$t,(New-Object Text.UTF8Encoding $false)); ([regex]::Matches($t,'AQ\.Ab8')).Count
 ```
 
 <details><summary>result</summary>
