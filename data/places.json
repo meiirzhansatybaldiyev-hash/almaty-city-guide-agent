@@ -238,20 +238,6 @@
   "source_url": "https://www.openstreetmap.org/way/125728941"
  },
  {
-  "id": "way/50648292",
-  "name": "Вознесенский Собор",
-  "name_local": "Вознесенск Шіркеуі",
-  "name_kk": null,
-  "name_en": "Ascension Cathedral",
-  "category": "attraction",
-  "lat": 43.258786,
-  "lon": 76.953114,
-  "opening_hours": null,
-  "website": "https://cathedral.kz/",
-  "cuisine": null,
-  "source_url": "https://www.openstreetmap.org/way/50648292"
- },
- {
   "id": "way/1092016922",
   "name": "Грибы",
   "name_local": "Грибы",
@@ -10512,6 +10498,20 @@
   "website": null,
   "cuisine": null,
   "source_url": "https://www.openstreetmap.org/way/51826333"
+ },
+ {
+  "id": "way/50648292",
+  "name": "Вознесенский Собор",
+  "name_local": "Вознесенск Шіркеуі",
+  "name_kk": null,
+  "name_en": "Ascension Cathedral",
+  "category": "religious",
+  "lat": 43.258786,
+  "lon": 76.953114,
+  "opening_hours": null,
+  "website": "https://cathedral.kz/",
+  "cuisine": null,
+  "source_url": "https://www.openstreetmap.org/way/50648292"
  },
  {
   "id": "node/2615980116",

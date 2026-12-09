@@ -1,8 +1,10 @@
 """Evaluate the agent against the no-tools baseline on eval/cases.json.
 
-    python eval/run_eval.py                 # all cases, agent + baseline
-    python eval/run_eval.py --limit 3       # first 3 cases
-    python eval/run_eval.py --no-baseline
+    python eval/run_eval.py                         # all cases, agent + both baselines
+    python eval/run_eval.py --limit 3               # first 3 cases
+    python eval/run_eval.py --only agent            # just the agent
+    python eval/run_eval.py --only baseline_places --add-to eval/results/X.json
+    python eval/run_eval.py --rescore eval/results/X.json   # no API calls
 
 Writes eval/results/<timestamp>.json and prints a per-criterion table.
 This calls the real Claude API and costs money: check the case count first.
@@ -50,20 +52,38 @@ def to_request(case: dict, today: date) -> TripRequest:
     )
 
 
+SYSTEMS = ("agent", "baseline", "baseline_places")
+BASELINE_MODES = {"baseline": "knowledge", "baseline_places": "places"}
+
+
 def main() -> int:
     load_dotenv(ROOT / ".env")
     ap = argparse.ArgumentParser()
     ap.add_argument("--limit", type=int)
-    ap.add_argument("--no-baseline", action="store_true")
+    ap.add_argument("--only", default=",".join(SYSTEMS),
+                    help=f"comma list of systems to run, from {SYSTEMS}")
+    ap.add_argument("--add-to", metavar="RESULTS_JSON",
+                    help="run --only systems on the cases/dates of a saved run and save a merged copy")
     ap.add_argument("--rescore", metavar="RESULTS_JSON",
                     help="re-check saved plans with the current validator (no API calls)")
     a = ap.parse_args()
 
     cases = json.loads((ROOT / "eval" / "cases.json").read_text(encoding="utf-8"))[: a.limit]
+    by_id = {c["id"]: c for c in cases}
     corpus = default_corpus()
     if a.rescore:
-        return rescore(Path(a.rescore), {c["id"]: c for c in cases}, corpus)
-    today = date.today()
+        return rescore(Path(a.rescore), by_id, corpus)
+    systems = [s.strip() for s in a.only.split(",") if s.strip()]
+    unknown = set(systems) - set(SYSTEMS)
+    if unknown:
+        ap.error(f"unknown systems {unknown}")
+
+    if a.add_to:
+        rows = [r for r in json.loads(Path(a.add_to).read_text(encoding="utf-8")) if r["id"] in by_id]
+    else:
+        today = date.today()
+        rows = [{"id": c["id"], "date": to_request(c, today).date.isoformat()} for c in cases]
+
     weather_cache: dict[date, dict] = {}
 
     def weather(d: date) -> dict:
@@ -71,30 +91,16 @@ def main() -> int:
             weather_cache[d] = get_weather(d)
         return weather_cache[d]
 
-    rows = []
-    for case in cases:
-        req = to_request(case, today)
-        print(f"[{case['id']}] {req.date} …", file=sys.stderr)
-        row = {"id": case["id"], "date": req.date.isoformat()}
-        t0 = clock.time()
-        res = plan_day(req, corpus=corpus, weather_fn=weather)
-        row["agent"] = {
-            "report": res.report.to_dict() if res.report else None,
-            "error": res.error, "turns": res.turns, "tool_calls": len(res.trace),
-            "usage": res.usage, "seconds": round(clock.time() - t0, 1),
-            "itinerary": res.itinerary.model_dump() if res.itinerary else None,
-        }
-        if not a.no_baseline:
-            usage: dict = {}
-            t0 = clock.time()
-            it = plan_day_baseline(req, usage=usage)
-            rep = validator.validate(it, req, corpus, weather(req.date)) if it else None
-            row["baseline"] = {"report": rep.to_dict() if rep else None, "usage": usage,
-                               "seconds": round(clock.time() - t0, 1),
-                               "itinerary": it.model_dump() if it else None}
+    for row in rows:
+        req = to_request(by_id[row["id"]], date.today())
+        req.date = date.fromisoformat(row["date"])
+        if row.get("weather"):
+            weather_cache.setdefault(req.date, row["weather"])
+        print(f"[{row['id']}] {req.date} …", file=sys.stderr)
+        for system in systems:
+            row[system] = run_system(system, req, corpus, weather)
         row["weather"] = weather(req.date)  # saved so --rescore checks against the same weather
-        rows.append(row)
-        print(f"   agent {score_of(row, 'agent')}, baseline {score_of(row, 'baseline')}", file=sys.stderr)
+        print("   " + ", ".join(f"{s} {score_of(row, s)}" for s in SYSTEMS if s in row), file=sys.stderr)
 
     out_dir = ROOT / "eval" / "results"
     out_dir.mkdir(exist_ok=True)
@@ -106,6 +112,24 @@ def main() -> int:
     return 0
 
 
+def run_system(system: str, req: TripRequest, corpus, weather) -> dict:
+    t0 = clock.time()
+    if system == "agent":
+        res = plan_day(req, corpus=corpus, weather_fn=weather)
+        return {
+            "report": res.report.to_dict() if res.report else None,
+            "error": res.error, "turns": res.turns, "tool_calls": len(res.trace),
+            "usage": res.usage, "seconds": round(clock.time() - t0, 1),
+            "itinerary": res.itinerary.model_dump() if res.itinerary else None,
+        }
+    usage: dict = {}
+    it = plan_day_baseline(req, usage=usage, mode=BASELINE_MODES[system], corpus=corpus)
+    rep = validator.validate(it, req, corpus, weather(req.date)) if it else None
+    return {"report": rep.to_dict() if rep else None, "usage": usage,
+            "seconds": round(clock.time() - t0, 1),
+            "itinerary": it.model_dump() if it else None}
+
+
 def rescore(path: Path, cases: dict[str, dict], corpus) -> int:
     rows = json.loads(path.read_text(encoding="utf-8"))
     for row in rows:
@@ -114,7 +138,7 @@ def rescore(path: Path, cases: dict[str, dict], corpus) -> int:
         req.date = date.fromisoformat(row["date"])
         weather = row.get("weather") or get_weather(req.date)
         row["weather"] = weather
-        for s in ("agent", "baseline"):
+        for s in SYSTEMS:
             if s in row and row[s].get("itinerary"):
                 it = Itinerary.model_validate(row[s]["itinerary"])
                 row[s]["report"] = validator.validate(it, req, corpus, weather).to_dict()
@@ -151,7 +175,7 @@ def score_of(row: dict, system: str) -> str:
 
 def cost_lines(rows: list[dict], model: str) -> str:
     out = [f"\nModel: {model}"]
-    for s in ("agent", "baseline"):
+    for s in SYSTEMS:
         runs = [r[s] for r in rows if s in r]
         if not runs:
             continue
@@ -168,7 +192,7 @@ def cost_lines(rows: list[dict], model: str) -> str:
 
 
 def summary(rows: list[dict]) -> str:
-    systems = [s for s in ("agent", "baseline") if any(s in r for r in rows)]
+    systems = [s for s in SYSTEMS if any(s in r for r in rows)]
     lines = ["| criterion | " + " | ".join(systems) + " |", "|---|" + "---|" * len(systems)]
     for crit in validator.CRITERIA + ["overall"]:
         cells = []

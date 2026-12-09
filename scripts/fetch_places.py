@@ -30,6 +30,8 @@ SELECTORS = [
     ("tourism", "theme_park", "theme_park"),
     ("tourism", "zoo", "zoo"),
     ("tourism", "viewpoint", "viewpoint"),
+    # before "attraction": the Ascension Cathedral is tagged both ways and must count as history
+    ("amenity", "place_of_worship", "religious"),
     ("tourism", "attraction", "attraction"),
     ("amenity", "theatre", "theatre"),
     ("amenity", "restaurant", "restaurant"),
@@ -40,7 +42,6 @@ SELECTORS = [
     ("leisure", "garden", "park"),
     ("historic", "monument", "monument"),
     ("historic", "memorial", "monument"),
-    ("amenity", "place_of_worship", "religious"),
     ("leisure", "ice_rink", "attraction"),  # Medeu
     ("aerialway", "station", "attraction"),  # Kok-Tobe / Shymbulak cable cars
 ]

@@ -47,16 +47,18 @@ class Report:
         }
 
 
-STEM_LEN = 5  # crude stemming: Russian endings change, the first letters don't
+STEM_LEN = 5  # crude stemming for Cyrillic: endings change, the first letters don't
 NAME_COVERAGE = 0.75  # share of the corpus name's stems that must appear in the stop name
 STOP_COVERAGE = 0.6  # share of the stop name's stems that must belong to the corpus name
+STOP_WORDS = {"and", "the", "for", "with", "для", "при", "или", "имени"}
 
 
 def stems(name: str) -> set[str]:
     """'Музей Народных Музыкальных Инструментов им. Ыкыласа' -> {'музей','народ','музык','инстр','ыкыла'}"""
     name = re.sub(r"\([^)]*\)", " ", name.lower().replace("ё", "е"))  # drop "(обед, ...)" comments
     words = re.findall(r"[\w]+", name)
-    return {w[:STEM_LEN] for w in words if len(w) > 2 or w.isdigit()}
+    return {w if w.isascii() else w[:STEM_LEN]
+            for w in words if (len(w) > 2 or w.isdigit()) and w not in STOP_WORDS}
 
 
 def resolve(stop_id: str | None, name: str, corpus: dict[str, Place]) -> Place | None:
@@ -80,12 +82,10 @@ def resolve(stop_id: str | None, name: str, corpus: dict[str, Place]) -> Place |
             have = stems(n)
             if not have:
                 continue
-            common = len(want & have)
-            name_cov, stop_cov = common / len(have), common / len(want)
-            if name_cov >= NAME_COVERAGE and stop_cov >= STOP_COVERAGE:
-                score = name_cov + stop_cov
-                if score > best_score:
-                    best, best_score = p, score
+            shared = want & have
+            name_cov, stop_cov = len(shared) / len(have), len(shared) / len(want)
+            if name_cov >= NAME_COVERAGE and stop_cov >= STOP_COVERAGE and name_cov + stop_cov > best_score:
+                best, best_score = p, name_cov + stop_cov
     return best
 
 

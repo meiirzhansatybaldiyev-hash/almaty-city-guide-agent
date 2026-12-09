@@ -52,6 +52,26 @@ Result: 969 places, all 11 landmarks present. Also: curated price overrides are 
 category, so the cafe called "Медеу" no longer gets the ice rink's price.
 Also added retries and mirror servers because Overpass often answers 502/504.
 
+## 2026-12-10 — Second baseline: the place list in the prompt
+The first baseline (model knowledge only) loses mostly on "grounded", which a skeptic could call
+unfair: it never saw our data. So we added `baseline_places`: one call, no tools, but all 969
+places with ids, hours, est. costs and indoor flag in the (cached) system prompt. Result: grounded
+100 %, but feasible 33 % — it underestimates travel time. This isolates what the tools add beyond
+the data. Cost ≈ $0.09 per plan thanks to prompt caching.
+
+## 2026-12-10 — Rubric change: Ascension Cathedral counts as history
+The full eval showed the agent failing "history" in the tiny-budget case although it visited the
+Ascension Cathedral: OSM tags it both `tourism=attraction` and `amenity=place_of_worship`, and the
+first selector won. `place_of_worship` now comes first; refetch changed only this one place's
+category. Rescoring the same saved plans moved agent "interests" 92 % → 100 %.
+
+## 2026-12-10 — Agent mistake: a fuzzy-match rule that was too generous
+While loosening name matching, the agent (Claude Code) added a "rare word" rule (one distinctive
+shared word was enough). Auditing every baseline name → place match showed false positives
+("Арбат (пешеходная улица…)" → restaurant "Лагман на Арбате", "Улица Жибек Жолы…" → a mall,
+"Coffeedelia" → "Coffeeroom"). We removed the rule and stopped stemming Latin words (brand names).
+Lesson: after changing a matcher, print every match it makes, not only the score.
+
 ## 2026-12-10 — Rubric change: fair name matching for the baseline
 First 2-case eval: agent 100 %, baseline 61 %, with baseline "grounded" = 0 %. Reading the baseline
 plans showed real places written differently ("Центральный государственный музей Республики

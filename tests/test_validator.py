@@ -96,3 +96,14 @@ def test_house_museum_does_not_match_a_monument_of_the_same_person():
     c = corpus()
     c["node/8"] = Place("node/8", "Мухтар Ауэзов", "monument", 43.25, 76.95, None, U + "8")
     assert resolve(None, "Дом-музей Мухтара Ауэзова", c) is None
+
+
+
+def test_brand_names_are_not_stemmed():
+    from guide.places import Place
+    from guide.validator import resolve
+
+    c = corpus()
+    c["node/9"] = Place("node/9", "Coffeeroom", "cafe", 43.24, 76.95, None, U + "9")
+    assert resolve(None, "Coffeedelia", c) is None
+    assert resolve(None, "Coffeeroom (кофе с собой)", c).id == "node/9"
