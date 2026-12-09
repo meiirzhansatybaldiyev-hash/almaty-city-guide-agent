@@ -100,8 +100,8 @@ f.addEventListener("submit", async (e) => {
   };
   try {
     const r = await fetch("/api/plan", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(body)});
-    const data = await r.json();
-    if (!r.ok) throw new Error(data.detail || r.statusText);
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(data.detail || `${r.status} ${r.statusText}`);
     render(data); status.textContent = "";
   } catch (err) {
     status.textContent = "Ошибка: " + err.message;

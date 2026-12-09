@@ -42,6 +42,10 @@ copy .env.example .env          # Windows  (cp .env.example .env on macOS / Linu
 ```
 
 Put your key into `.env` (`ANTHROPIC_API_KEY=...`). `.env` is git-ignored — never commit it.
+Without a key the web page opens but planning answers "No ANTHROPIC_API_KEY".
+
+Windows note: if `python -m venv .venv` fails inside `ensurepip`, the project folder path is too
+long (over 260 characters). Clone into a short path such as `C:\dev\almaty-guide`.
 
 ## Run
 

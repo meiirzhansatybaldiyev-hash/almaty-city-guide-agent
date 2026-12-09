@@ -26,7 +26,20 @@ def index() -> FileResponse:
 
 @app.post("/api/plan")
 def api_plan(req: TripRequest) -> dict:
-    res = plan_day(req)
+    import anthropic
+
+    try:
+        res = plan_day(req)
+    except anthropic.AuthenticationError:
+        raise HTTPException(503, "ANTHROPIC_API_KEY is invalid. Check your .env file.")
+    except TypeError as exc:  # the SDK raises TypeError when no credentials are configured
+        if "authentication" not in str(exc):
+            raise
+        raise HTTPException(503, "No ANTHROPIC_API_KEY. Copy .env.example to .env and add your key.")
+    except anthropic.RateLimitError:
+        raise HTTPException(429, "Claude API rate limit reached. Try again in a minute.")
+    except anthropic.APIError as exc:
+        raise HTTPException(502, f"Claude API error: {exc}")
     if res.itinerary is None:
         raise HTTPException(502, res.error or "No plan")
     out = res.to_dict()
