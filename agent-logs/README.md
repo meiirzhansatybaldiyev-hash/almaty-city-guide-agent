@@ -1,10 +1,20 @@
 # Agent logs
 
-3–5 key sessions with the coding agent (exports / transcripts). One file per session:
+Logs of the work with the coding agent (Claude Code, desktop app, model Claude Opus 5.5).
+It was one long session, split here into three parts by stage. Each file shows the user's
+messages, Claude's replies and every tool call (shell commands, file edits, browser steps)
+with shortened outputs.
 
-| File | Who | What the session did |
+| File | Who | What happened |
 |---|---|---|
-| `01-scaffold-and-plan.md` | | Project skeleton, PLAN.md, tools, agent loop, tests |
+| `01-setup-scaffold-data-agent.md` | Zhaksybai Daulet + Claude Code | Installing git/gh/Python, GitHub sign-in, rewriting the Gemini prototype as a Python agent, OSM place data (and the missing-landmarks mistake), tools, validator, web UI, tests |
+| `02-real-runs-and-eval.md` | Zhaksybai Daulet + Claude Code | API key setup, first real plans, token-usage bug, fair name matching for the baseline, second baseline, full 12-case eval and report |
+| `03-reflection-and-logs.md` | Zhaksybai Daulet + Claude Code | REFLECTION draft, exporting these logs |
 
-How to export a Claude Code session: in the desktop app use the session menu → Export, or in the
-CLI run `/export`. Remove any API keys or personal data before committing.
+**Redaction.** Exported with a script that removes API keys, tokens, e-mail addresses, one-time
+codes and local file paths (replaced with `<work>`, `~`, `[REDACTED]`). Hidden reasoning, system
+messages and screenshots are left out. The Anthropic key was never sent in chat: it was typed by
+the user into the git-ignored `.env` file, and the log only shows a masked check (`<set, … chars>`).
+
+To add your own session: in the desktop app use the session menu → Export, or `/export` in the CLI,
+then remove keys and personal data before committing.
