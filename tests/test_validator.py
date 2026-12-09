@@ -72,3 +72,27 @@ def test_interest_not_covered_and_time_window():
 def test_walk_only_rejects_taxi():
     r = validate(good_plan(), req(transport="walk"), corpus(), dry_weather(SATURDAY))
     assert r.checks["feasible"] is False
+
+
+def test_baseline_names_written_differently_still_resolve():
+    from guide.places import Place
+    from guide.validator import resolve
+
+    c = corpus()
+    c["way/7"] = Place("way/7", "Музей Народных Музыкальных Инструментов им. Ыкыласа", "museum",
+                       43.26, 76.96, None, U + "7")
+    assert resolve(None, "Центральный государственный музей", c).id == "node/1"
+    assert resolve(None, "Кафе Жибек (обед, казахская кухня)", c).id == "node/2"
+    assert resolve(None, "Музей казахских народных музыкальных инструментов им. Ыхласа", c).id == "way/7"
+    # a vague description must not match a random place
+    assert resolve(None, "Кофейня рядом с парком", c) is None
+    assert resolve(None, "Выдуманный ресторан", c) is None
+
+
+def test_house_museum_does_not_match_a_monument_of_the_same_person():
+    from guide.places import Place
+    from guide.validator import resolve
+
+    c = corpus()
+    c["node/8"] = Place("node/8", "Мухтар Ауэзов", "monument", 43.25, 76.95, None, U + "8")
+    assert resolve(None, "Дом-музей Мухтара Ауэзова", c) is None

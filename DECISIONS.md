@@ -52,6 +52,24 @@ Result: 969 places, all 11 landmarks present. Also: curated price overrides are 
 category, so the cafe called "Медеу" no longer gets the ice rink's price.
 Also added retries and mirror servers because Overpass often answers 502/504.
 
+## 2026-12-10 — Rubric change: fair name matching for the baseline
+First 2-case eval: agent 100 %, baseline 61 %, with baseline "grounded" = 0 %. Reading the baseline
+plans showed real places written differently ("Центральный государственный музей Республики
+Казахстан" vs OSM "…музей Казахстана", "Navat (обед, казахская кухня)" vs "Navat"). Exact matching
+punished the baseline for spelling, and also zeroed its "open" and "interests" checks.
+Change: `validator.resolve` falls back to word-stem overlap (first 5 letters, comments in brackets
+dropped; ≥ 75 % of the OSM name's stems and ≥ 60 % of the stop's stems must match). The 50 %
+threshold matched "Дом-музей Мухтара Ауэзова" to a *monument* of Auezov, so it was raised to 60 %.
+Tests cover both. Same 2 cases rescored without new API calls (`--rescore`): baseline 61 % → 78 %,
+agent stays 100 %. The agent always sends ids, so the change only affects the baseline.
+
+## 2026-12-10 — Agent mistake: token usage looked 1000× too small
+The first real plan reported `input_tokens: 16` for 7 model calls. The coding agent's loop summed
+only `input_tokens`, which with prompt caching counts just the uncached part; the cached system
+prompt + tools are in `cache_read_input_tokens` / `cache_creation_input_tokens`. How we noticed:
+the number was impossible for a request that sends 5 tool schemas. Fix: sum all four usage
+fields; the eval turns them into a USD estimate per plan (prices in `eval/run_eval.py`).
+
 ## 2026-12-09 — Prices are curated estimates
 OSM has no ticket prices. `data/curated.json` has default cost by category and overrides for
 well-known places, marked as estimates. The UI says "≈" and "check before you go".

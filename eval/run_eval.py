@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import time as clock
 from datetime import date, datetime, time, timedelta
@@ -23,9 +24,9 @@ sys.path.insert(0, str(ROOT))
 from dotenv import load_dotenv  # noqa: E402
 
 from guide import validator  # noqa: E402
-from guide.agent import plan_day  # noqa: E402
+from guide.agent import DEFAULT_MODEL, plan_day  # noqa: E402
 from guide.baseline import plan_day_baseline  # noqa: E402
-from guide.models import TripRequest  # noqa: E402
+from guide.models import Itinerary, TripRequest  # noqa: E402
 from guide.places import default_corpus  # noqa: E402
 from guide.weather import get_weather  # noqa: E402
 
@@ -54,10 +55,14 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--limit", type=int)
     ap.add_argument("--no-baseline", action="store_true")
+    ap.add_argument("--rescore", metavar="RESULTS_JSON",
+                    help="re-check saved plans with the current validator (no API calls)")
     a = ap.parse_args()
 
     cases = json.loads((ROOT / "eval" / "cases.json").read_text(encoding="utf-8"))[: a.limit]
     corpus = default_corpus()
+    if a.rescore:
+        return rescore(Path(a.rescore), {c["id"]: c for c in cases}, corpus)
     today = date.today()
     weather_cache: dict[date, dict] = {}
 
@@ -80,19 +85,86 @@ def main() -> int:
             "itinerary": res.itinerary.model_dump() if res.itinerary else None,
         }
         if not a.no_baseline:
-            it = plan_day_baseline(req)
+            usage: dict = {}
+            t0 = clock.time()
+            it = plan_day_baseline(req, usage=usage)
             rep = validator.validate(it, req, corpus, weather(req.date)) if it else None
-            row["baseline"] = {"report": rep.to_dict() if rep else None,
+            row["baseline"] = {"report": rep.to_dict() if rep else None, "usage": usage,
+                               "seconds": round(clock.time() - t0, 1),
                                "itinerary": it.model_dump() if it else None}
+        row["weather"] = weather(req.date)  # saved so --rescore checks against the same weather
         rows.append(row)
+        print(f"   agent {score_of(row, 'agent')}, baseline {score_of(row, 'baseline')}", file=sys.stderr)
 
     out_dir = ROOT / "eval" / "results"
     out_dir.mkdir(exist_ok=True)
     out = out_dir / f"{datetime.now():%Y%m%d-%H%M%S}.json"
     out.write_text(json.dumps(rows, ensure_ascii=False, indent=1), encoding="utf-8")
     print(summary(rows))
+    print(cost_lines(rows, os.getenv("GUIDE_MODEL", DEFAULT_MODEL)))
     print(f"\nSaved {out}", file=sys.stderr)
     return 0
+
+
+def rescore(path: Path, cases: dict[str, dict], corpus) -> int:
+    rows = json.loads(path.read_text(encoding="utf-8"))
+    for row in rows:
+        case = cases[row["id"]]
+        req = to_request(case, date.today())
+        req.date = date.fromisoformat(row["date"])
+        weather = row.get("weather") or get_weather(req.date)
+        row["weather"] = weather
+        for s in ("agent", "baseline"):
+            if s in row and row[s].get("itinerary"):
+                it = Itinerary.model_validate(row[s]["itinerary"])
+                row[s]["report"] = validator.validate(it, req, corpus, weather).to_dict()
+    out = path.with_name(path.stem + "-rescored.json")
+    out.write_text(json.dumps(rows, ensure_ascii=False, indent=1), encoding="utf-8")
+    print(summary(rows))
+    print(f"\nSaved {out}", file=sys.stderr)
+    return 0
+
+
+# USD per million tokens (input, cache write 5 min, cache read, output). Check current prices:
+# https://www.anthropic.com/pricing — these are for the cost estimate in the report only.
+PRICES = {
+    "claude-opus-5-5": (4.00, 5.00, 0.20, 20.00),
+    "claude-sonnet-5-5": (2.00, 2.50, 0.10, 10.00),
+    "claude-haiku-5-5": (0.10, 0.125, 0.01, 0.50),
+}
+
+
+def cost_usd(usage: dict | None, model: str) -> float | None:
+    if not usage or model not in PRICES:
+        return None
+    p_in, p_write, p_read, p_out = PRICES[model]
+    return (usage.get("input_tokens", 0) * p_in
+            + usage.get("cache_creation_input_tokens", 0) * p_write
+            + usage.get("cache_read_input_tokens", 0) * p_read
+            + usage.get("output_tokens", 0) * p_out) / 1e6
+
+
+def score_of(row: dict, system: str) -> str:
+    rep = (row.get(system) or {}).get("report")
+    return "-" if system not in row else (f"{rep['score']:.2f}" if rep else "no plan")
+
+
+def cost_lines(rows: list[dict], model: str) -> str:
+    out = [f"\nModel: {model}"]
+    for s in ("agent", "baseline"):
+        runs = [r[s] for r in rows if s in r]
+        if not runs:
+            continue
+        costs = [c for c in (cost_usd(x.get("usage"), model) for x in runs) if c is not None]
+        secs = [x.get("seconds", 0) for x in runs]
+        line = f"{s}: avg {sum(secs) / len(secs):.0f} s per plan"
+        if costs:
+            line += f", ≈ ${sum(costs) / len(costs):.3f} per plan, ≈ ${sum(costs):.2f} total"
+        if s == "agent":
+            calls = [x.get("tool_calls", 0) for x in runs]
+            line += f", avg {sum(calls) / len(calls):.1f} tool calls"
+        out.append(line)
+    return "\n".join(out)
 
 
 def summary(rows: list[dict]) -> str:
