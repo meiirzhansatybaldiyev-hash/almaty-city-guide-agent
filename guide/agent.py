@@ -19,6 +19,8 @@ DEFAULT_MODEL = "claude-opus-5-5"
 # models that accept server-side refusal fallbacks (beta)
 FALLBACK_MODELS = {"claude-opus-5-5", "claude-fable-5-2", "claude-fable-5-1", "claude-opus-5", "claude-sonnet-5-5"}
 MAX_TURNS = 16
+# input_tokens counts only uncached input; cached prefix tokens are reported separately
+USAGE_FIELDS = ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens", "output_tokens")
 MAX_FIXES = 1
 
 SYSTEM_PROMPT = """You are an Almaty (Kazakhstan) city guide that plans ONE realistic day for a visitor.
@@ -46,7 +48,7 @@ class AgentResult:
     weather: dict | None = None
     error: str | None = None
     turns: int = 0
-    usage: dict = field(default_factory=lambda: {"input_tokens": 0, "output_tokens": 0})
+    usage: dict = field(default_factory=lambda: dict.fromkeys(USAGE_FIELDS, 0))
 
     def to_dict(self) -> dict:
         return {
@@ -114,8 +116,8 @@ def plan_day(
         resp = _create(client, model, messages, effort)
         usage = getattr(resp, "usage", None)
         if usage is not None:
-            result.usage["input_tokens"] += getattr(usage, "input_tokens", 0) or 0
-            result.usage["output_tokens"] += getattr(usage, "output_tokens", 0) or 0
+            for k in USAGE_FIELDS:
+                result.usage[k] += getattr(usage, k, 0) or 0
 
         if resp.stop_reason == "refusal":
             result.error = "The model declined this request."
