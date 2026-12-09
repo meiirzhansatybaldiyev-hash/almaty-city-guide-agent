@@ -1,0 +1,13 @@
+# REFLECTION (draft — every member fills in their own part, 1–2 pages total)
+
+## What we delegated to the agent
+- …
+
+## Where the agent failed and how we noticed
+- …
+
+## What we would do differently
+- …
+
+## What we think of the tools (paid vs free, limits, quality)
+- …

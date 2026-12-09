@@ -1,0 +1,51 @@
+# DECISIONS
+
+Format: date — decision — why — (who). Add entries where the agent was wrong and how we noticed.
+
+## 2026-11 — First prototype: Gemini notebook, n8n idea (history)
+The proposal named an n8n AI Agent; the first working code was `notebooks/prototype_gemini.ipynb`:
+one Gemini call with 5 places hard-coded in the prompt, no tools, no evaluation.
+Problems: the model could not check hours/weather/distances itself, the data could not grow,
+and an API key was hard-coded in the notebook and committed.
+
+## 2026-12-09 — API key found in git history
+The Gemini key was committed in `Untitled7.ipynb` (commit 1df554a). It was removed from the
+current file (now read from `GEMINI_API_KEY`), and must be **revoked** in Google AI Studio,
+because it stays visible in the history. Rule since then: keys only in `.env` (git-ignored).
+
+## 2026-12-09 — Rewrite as a Python app with a tool-using agent
+Replaced the single prompt with an agent loop + tools over real data (OSM corpus, Open-Meteo,
+opening-hours parser, travel model), a validator and an eval against a no-tools baseline —
+this is what the course means by a substantive AI feature.
+
+## 2026-12-09 — Agentic coding tool: Claude Code (paid)
+Claude Code plans, writes, runs and fixes code in the repository. Paid plan; chosen for strong
+multi-file work. Free fallback if limits run out: OpenCode / Aider with an OpenRouter model.
+
+## 2026-12-09 — LLM inside the product: Claude API, model configurable
+Tool use quality matters more than anything else for this product (the agent has to call 4–5
+tools in the right order and return strict JSON). Free OpenRouter models have a 50 requests/day
+limit, which is not enough for the eval (12 cases × agent + baseline × several tool turns).
+Default model `claude-opus-5-5`; `GUIDE_MODEL` env var switches it (e.g. `claude-haiku-5-5`
+for cheap runs).
+
+## 2026-12-09 — Manual agent loop, not a hosted agent framework
+We own the loop in `guide/agent.py` (~100 lines): we can log every tool call for the UI and
+the agent-logs, inject the validator feedback, cap the number of turns, and test it with a fake
+client offline. A hosted agent (Managed Agents) would hide the loop we must explain at the defense.
+
+## 2026-12-09 — Corpus from OpenStreetMap, fetched once and committed
+Overpass API is free but rate-limited and sometimes slow. `scripts/fetch_places.py` builds
+`data/places.json`; the app and tests only read the file. OSM data is ODbL — attribution in README.
+
+## 2026-12-09 — Prices are curated estimates
+OSM has no ticket prices. `data/curated.json` has default cost by category and overrides for
+well-known places, marked as estimates. The UI says "≈" and "check before you go".
+
+## 2026-12-09 — Travel model instead of a routing engine (MVP)
+Haversine distance × 1.3 detour factor; walking 4.5 km/h, taxi 25 km/h average + 5 min pickup;
+taxi cost = base + per-km estimate. Good enough to catch impossible plans; OSRM is a stretch goal.
+
+## 2026-12-09 — Validator is deterministic and shared by the app and the eval
+One source of truth for "is this plan valid". The agent gets the validator's hard errors back
+once and may fix the plan (self-correction).

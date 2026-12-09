@@ -1,0 +1,173 @@
+"""Deterministic checks of an itinerary. Used by the agent (self-correction) and by the eval."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+from . import geo, opening_hours
+from .models import INTEREST_CATEGORIES, Itinerary, TripRequest, hhmm_to_time, minutes
+from .places import Place
+from .weather import rain_probability_at
+
+RAIN_THRESHOLD = 50  # % — above this an outdoor stop counts as a weather violation
+TRANSFER_SLACK_MIN = 5
+MIN_STOPS = 3
+
+CRITERIA = [
+    "grounded", "open", "feasible", "time_window", "budget",
+    "weather", "interests", "sourced", "enough_stops",
+]
+
+
+@dataclass
+class Report:
+    checks: dict[str, bool] = field(default_factory=dict)
+    errors: list[str] = field(default_factory=list)
+    warnings: list[str] = field(default_factory=list)
+    computed_cost_kzt: int = 0
+    unknown_hours: int = 0
+
+    @property
+    def score(self) -> float:
+        return sum(self.checks.values()) / len(self.checks) if self.checks else 0.0
+
+    @property
+    def ok(self) -> bool:
+        return not self.errors
+
+    def to_dict(self) -> dict:
+        return {
+            "checks": self.checks,
+            "score": round(self.score, 3),
+            "errors": self.errors,
+            "warnings": self.warnings,
+            "computed_cost_kzt": self.computed_cost_kzt,
+            "unknown_hours": self.unknown_hours,
+        }
+
+
+def resolve(stop_id: str | None, name: str, corpus: dict[str, Place]) -> Place | None:
+    if stop_id and stop_id in corpus:
+        return corpus[stop_id]
+    key = name.strip().lower()
+    for p in corpus.values():
+        if key in (p.name.lower(), (p.name_en or "").lower()):
+            return p
+    return None
+
+
+def validate(it: Itinerary, req: TripRequest, corpus: dict[str, Place], weather: dict) -> Report:
+    r = Report()
+    places = [resolve(s.place_id, s.name, corpus) for s in it.stops]
+
+    # 1. grounded
+    missing = [s.name for s, p in zip(it.stops, places) if p is None]
+    r.checks["grounded"] = bool(it.stops) and not missing
+    for name in missing:
+        r.errors.append(f"'{name}' is not in the place database (use search_places ids).")
+
+    # 2. open during the visit
+    closed = []
+    for s, p in zip(it.stops, places):
+        if p is None:
+            continue
+        ok, why = opening_hours.check(p.opening_hours, req.date, hhmm_to_time(s.arrive),
+                                      hhmm_to_time(s.leave))
+        if ok is None:
+            r.unknown_hours += 1
+            r.warnings.append(f"{p.name}: {why}.")
+        elif not ok:
+            closed.append(p.name)
+            r.errors.append(f"{p.name} is closed during {s.arrive}-{s.leave} ({why}).")
+    r.checks["open"] = any(places) and not closed
+
+    # 3. feasible timeline + walking-only constraint
+    infeasible = False
+    for i, s in enumerate(it.stops):
+        a, b = minutes(hhmm_to_time(s.arrive)), minutes(hhmm_to_time(s.leave))
+        if b < a:
+            infeasible = True
+            r.errors.append(f"{s.name}: leaves ({s.leave}) before it arrives ({s.arrive}).")
+        if i == 0:
+            continue
+        prev = it.stops[i - 1]
+        gap = a - minutes(hhmm_to_time(prev.leave))
+        if gap < 0:
+            infeasible = True
+            r.errors.append(f"{prev.name} and {s.name} overlap in time.")
+            continue
+        p0, p1 = places[i - 1], places[i]
+        if p0 and p1:
+            t = geo.estimate(p0.coords, p1.coords)
+            need = t.walk_min if req.transport == "walk" else t.recommended_min
+            if gap + TRANSFER_SLACK_MIN < need:
+                infeasible = True
+                r.errors.append(
+                    f"Only {gap} min from {p0.name} to {p1.name}, need ~{need} min "
+                    f"({t.distance_km} km)."
+                )
+        if req.transport == "walk" and s.travel_mode == "taxi":
+            infeasible = True
+            r.errors.append(f"User wants to walk, but the plan uses a taxi to {s.name}.")
+    r.checks["feasible"] = bool(it.stops) and not infeasible
+
+    # 4. time window
+    if it.stops:
+        first = minutes(hhmm_to_time(it.stops[0].arrive))
+        last = minutes(hhmm_to_time(it.stops[-1].leave))
+        in_window = first >= minutes(req.start_time) and last <= minutes(req.end_time)
+        if not in_window:
+            r.errors.append(
+                f"Plan runs {it.stops[0].arrive}-{it.stops[-1].leave}, outside "
+                f"{req.start_time:%H:%M}-{req.end_time:%H:%M}."
+            )
+        r.checks["time_window"] = in_window
+    else:
+        r.checks["time_window"] = False
+
+    # 5. budget — computed from our own estimates, not the model's claim
+    cost = 0
+    for i, (s, p) in enumerate(zip(it.stops, places)):
+        cost += p.cost_kzt if p else s.est_cost_kzt
+        if i > 0 and p and places[i - 1] and req.transport != "walk":
+            cost += geo.estimate(places[i - 1].coords, p.coords).recommended_cost_kzt
+    r.computed_cost_kzt = cost
+    if req.budget_kzt is not None and cost > req.budget_kzt:
+        r.errors.append(f"Estimated cost {cost} KZT is over the budget {req.budget_kzt} KZT.")
+        r.checks["budget"] = False
+    else:
+        r.checks["budget"] = True
+    if it.total_cost_kzt and cost and abs(it.total_cost_kzt - cost) > 0.25 * cost:
+        r.warnings.append(f"Plan says {it.total_cost_kzt} KZT total, our estimate is {cost} KZT.")
+
+    # 6. weather
+    wet = []
+    for s, p in zip(it.stops, places):
+        if p and not p.indoor:
+            prob = rain_probability_at(weather, hhmm_to_time(s.arrive).hour)
+            if prob > RAIN_THRESHOLD:
+                wet.append(p.name)
+                r.errors.append(f"{p.name} is outdoors and rain probability is {prob}% at {s.arrive}.")
+    r.checks["weather"] = not wet
+
+    # 7. interests
+    cats = {p.category for p in places if p}
+    uncovered = [
+        i for i in req.interests
+        if i in INTEREST_CATEGORIES and not (INTEREST_CATEGORIES[i] & cats)
+    ]
+    if uncovered:
+        r.errors.append(f"No stop for interest(s): {', '.join(uncovered)}.")
+    r.checks["interests"] = not uncovered
+
+    # 8. sourced
+    unsourced = [s.name for s in it.stops if not (s.source_url or "").startswith("http")]
+    if unsourced:
+        r.warnings.append(f"No source link for: {', '.join(unsourced)}.")
+    r.checks["sourced"] = bool(it.stops) and not unsourced
+
+    # 9. enough stops
+    r.checks["enough_stops"] = len(it.stops) >= MIN_STOPS
+    if len(it.stops) < MIN_STOPS:
+        r.errors.append(f"Only {len(it.stops)} stop(s); a day plan needs at least {MIN_STOPS}.")
+    return r

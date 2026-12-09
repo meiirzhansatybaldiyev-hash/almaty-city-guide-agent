@@ -1,0 +1,180 @@
+"""The planning agent: a manual Claude tool-use loop with a validator self-correction step."""
+
+from __future__ import annotations
+
+import json
+import os
+from dataclasses import dataclass, field
+from typing import Any
+
+from pydantic import ValidationError
+
+from . import geo, validator
+from .models import Itinerary, TripRequest
+from .places import Place, default_corpus
+from .tools import TOOLS, ToolContext, run_tool
+from .weather import get_weather
+
+DEFAULT_MODEL = "claude-opus-5-5"
+# models that accept server-side refusal fallbacks (beta)
+FALLBACK_MODELS = {"claude-opus-5-5", "claude-fable-5-2", "claude-fable-5-1", "claude-opus-5", "claude-sonnet-5-5"}
+MAX_TURNS = 16
+MAX_FIXES = 1
+
+SYSTEM_PROMPT = """You are an Almaty (Kazakhstan) city guide that plans ONE realistic day for a visitor.
+
+How to work:
+1. Call get_weather for the trip date first.
+2. Use search_places to find candidates that match the user's interests. Only places returned
+   by search_places may appear in the plan; never invent places, ids or links.
+3. Pick 3-6 stops, including a meal. Order them to keep travel short (use travel between
+   consecutive stops) and check_open for every stop with the exact arrive/leave times.
+4. Respect the user's time window, budget (stop costs + taxi costs, all in KZT), transport
+   preference and weather: if rain probability is above 50% at a time, use an indoor place then.
+5. Call submit_itinerary exactly once with the final plan. For each stop copy place_id and
+   source_url from search_places, set travel_mode/travel_min/travel_cost_kzt from the travel
+   tool (first stop: travel from 'start'), and est_cost_kzt from the place's est_cost_kzt.
+   Write title, summary, why and tips in the user's language. Costs are estimates: say so in tips.
+If the tool result says the validator found problems, fix exactly those problems and submit again."""
+
+
+@dataclass
+class AgentResult:
+    itinerary: Itinerary | None
+    report: validator.Report | None
+    trace: list[dict] = field(default_factory=list)
+    weather: dict | None = None
+    error: str | None = None
+    turns: int = 0
+    usage: dict = field(default_factory=lambda: {"input_tokens": 0, "output_tokens": 0})
+
+    def to_dict(self) -> dict:
+        return {
+            "itinerary": self.itinerary.model_dump() if self.itinerary else None,
+            "report": self.report.to_dict() if self.report else None,
+            "trace": self.trace,
+            "weather": self.weather,
+            "error": self.error,
+            "turns": self.turns,
+            "usage": self.usage,
+        }
+
+
+def make_client() -> Any:
+    import anthropic  # imported lazily so tests run without the package configured
+
+    return anthropic.Anthropic()
+
+
+def user_message(req: TripRequest) -> str:
+    constraints = req.model_dump(mode="json", exclude={"text"})
+    return (
+        f"User request: {req.text}\n\n"
+        f"Structured constraints (these win over the text if they conflict):\n"
+        f"{json.dumps(constraints, ensure_ascii=False, indent=1)}"
+    )
+
+
+def _create(client: Any, model: str, messages: list, effort: str) -> Any:
+    kwargs: dict[str, Any] = dict(
+        model=model,
+        max_tokens=16000,
+        system=SYSTEM_PROMPT,
+        tools=[{**t, "strict": True} for t in TOOLS],
+        messages=messages,
+        output_config={"effort": effort},
+        cache_control={"type": "ephemeral"},
+    )
+    if model in FALLBACK_MODELS:
+        kwargs["betas"] = ["server-side-fallback-2026-07-01"]
+        kwargs["fallbacks"] = "default"
+    return client.beta.messages.create(**kwargs)
+
+
+def plan_day(
+    req: TripRequest,
+    client: Any | None = None,
+    corpus: dict[str, Place] | None = None,
+    weather_fn=get_weather,
+    model: str | None = None,
+) -> AgentResult:
+    client = client or make_client()
+    corpus = corpus or default_corpus()
+    model = model or os.getenv("GUIDE_MODEL", DEFAULT_MODEL)
+    effort = os.getenv("GUIDE_EFFORT", "medium")
+    start = (req.start_lat, req.start_lon) if req.start_lat and req.start_lon else geo.CITY_CENTRE
+    ctx = ToolContext(corpus=corpus, trip_date=req.date, start=start, weather_fn=weather_fn)
+    result = AgentResult(itinerary=None, report=None)
+    messages: list[dict] = [{"role": "user", "content": user_message(req)}]
+    fixes = 0
+    nudged = False
+
+    for turn in range(1, MAX_TURNS + 1):
+        result.turns = turn
+        resp = _create(client, model, messages, effort)
+        usage = getattr(resp, "usage", None)
+        if usage is not None:
+            result.usage["input_tokens"] += getattr(usage, "input_tokens", 0) or 0
+            result.usage["output_tokens"] += getattr(usage, "output_tokens", 0) or 0
+
+        if resp.stop_reason == "refusal":
+            result.error = "The model declined this request."
+            return result
+        if resp.stop_reason == "max_tokens":
+            result.error = "The model ran out of output tokens."
+            return result
+
+        messages.append({"role": "assistant", "content": resp.content})
+        tool_uses = [b for b in resp.content if getattr(b, "type", None) == "tool_use"]
+
+        if not tool_uses:
+            if nudged:
+                result.error = "The agent stopped without submitting a plan."
+                return result
+            nudged = True
+            messages.append({"role": "user", "content": "Please call submit_itinerary with the final plan."})
+            continue
+
+        results = []
+        done = False
+        for tu in tool_uses:
+            args = tu.input if isinstance(tu.input, dict) else json.loads(tu.input)
+            if tu.name == "submit_itinerary":
+                content, is_error, done = _handle_submit(args, req, ctx, result, fixes)
+                if is_error:
+                    fixes += 1
+            else:
+                try:
+                    content, is_error = run_tool(tu.name, args, ctx), False
+                except (KeyError, ValueError, TypeError) as exc:
+                    content, is_error = f"Error: {exc}", True
+            result.trace.append({"tool": tu.name, "input": args,
+                                 "output": content[:600], "is_error": is_error})
+            results.append({"type": "tool_result", "tool_use_id": tu.id,
+                            "content": content, "is_error": is_error})
+        if done:
+            result.weather = ctx.weather
+            return result
+        messages.append({"role": "user", "content": results})
+
+    result.weather = ctx.weather
+    if result.itinerary is None:
+        result.error = f"No plan after {MAX_TURNS} turns."
+    return result
+
+
+def _handle_submit(args: dict, req: TripRequest, ctx: ToolContext, result: AgentResult,
+                   fixes: int) -> tuple[str, bool, bool]:
+    """Returns (tool_result content, is_error, finished)."""
+    try:
+        it = Itinerary.model_validate(args)
+    except ValidationError as exc:
+        return f"Invalid itinerary: {exc}", True, False
+    weather = ctx.weather or (ctx.weather_fn(req.date) if ctx.weather_fn else {"hourly": []})
+    ctx.weather = weather
+    report = validator.validate(it, req, ctx.corpus, weather)
+    result.itinerary, result.report = it, report
+    if report.errors and fixes < MAX_FIXES:
+        msg = "The validator found problems. Fix them and call submit_itinerary again:\n- "
+        return msg + "\n- ".join(report.errors), True, False
+    return "Plan accepted.", False, True

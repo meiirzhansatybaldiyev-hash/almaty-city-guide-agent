@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Almaty City Guide Agent</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+  :root { --ink:#1d2433; --muted:#667085; --line:#e4e7ec; --accent:#0e7490; --bad:#b42318; --warn:#b54708; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.5 system-ui, sans-serif; color:var(--ink); background:#f8fafc; }
+  header { padding:20px 28px; border-bottom:1px solid var(--line); background:#fff; }
+  header h1 { margin:0; font-size:20px; }
+  header p { margin:4px 0 0; color:var(--muted); }
+  main { display:grid; grid-template-columns: 380px 1fr; gap:20px; padding:20px 28px; }
+  form, .card { background:#fff; border:1px solid var(--line); border-radius:10px; padding:16px; }
+  label { display:block; font-size:13px; color:var(--muted); margin-top:10px; }
+  textarea, input, select { width:100%; padding:8px; border:1px solid var(--line); border-radius:6px; font:inherit; }
+  textarea { min-height:90px; }
+  .row { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; }
+  .chips label { margin:0; display:flex; gap:4px; align-items:center; color:var(--ink);
+                 border:1px solid var(--line); border-radius:999px; padding:2px 10px; }
+  .chips input { width:auto; }
+  button { margin-top:14px; width:100%; padding:10px; border:0; border-radius:6px;
+           background:var(--accent); color:#fff; font-weight:600; cursor:pointer; }
+  button:disabled { opacity:.6; cursor:wait; }
+  #map { height:380px; border-radius:10px; border:1px solid var(--line); }
+  .stop { display:grid; grid-template-columns:110px 1fr; gap:10px; padding:12px 0; border-top:1px solid var(--line); }
+  .stop:first-child { border-top:0; }
+  .time { font-variant-numeric: tabular-nums; font-weight:600; }
+  .move { color:var(--muted); font-size:13px; }
+  .msg { font-size:13px; margin:2px 0; }
+  .err { color:var(--bad); } .wrn { color:var(--warn); }
+  details { margin-top:12px; font-size:13px; } pre { white-space:pre-wrap; }
+  .score { float:right; font-weight:600; }
+  @media (max-width: 900px) { main { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Almaty City Guide Agent</h1>
+  <p>Один день в Алматы: погода, часы работы, маршрут и бюджет. Цены — оценки, проверяйте перед поездкой.</p>
+</header>
+<main>
+  <form id="f">
+    <label>Что хотите?</label>
+    <textarea name="text" required>Хочу спокойно провести день: музей, хороший обед с казахской кухней и вечером вид на город.</textarea>
+    <div class="row">
+      <div><label>Дата</label><input type="date" name="date" required></div>
+      <div><label>Бюджет, ₸</label><input type="number" name="budget_kzt" value="25000" min="0" step="1000"></div>
+    </div>
+    <div class="row">
+      <div><label>Начало</label><input type="time" name="start_time" value="10:00"></div>
+      <div><label>Конец</label><input type="time" name="end_time" value="20:00"></div>
+    </div>
+    <label>Интересы</label>
+    <div class="chips" id="interests"></div>
+    <div class="row">
+      <div><label>Транспорт</label><select name="transport"><option value="any">пешком + такси</option><option value="walk">только пешком</option></select></div>
+      <div><label>С детьми</label><select name="with_kids"><option value="false">нет</option><option value="true">да</option></select></div>
+    </div>
+    <button id="go">Составить план</button>
+    <p class="move" id="status"></p>
+  </form>
+  <section>
+    <div id="map"></div>
+    <div class="card" id="result" style="margin-top:16px; display:none"></div>
+  </section>
+</main>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const INTERESTS = {museums:"музеи", history:"история", art:"искусство", nature:"природа",
+                   mountains:"горы", food:"еда", shopping:"шопинг", kids:"для детей", culture:"культура"};
+const box = document.getElementById("interests");
+for (const [k, v] of Object.entries(INTERESTS)) {
+  box.insertAdjacentHTML("beforeend", `<label><input type="checkbox" value="${k}" ${["museums","food"].includes(k) ? "checked" : ""}>${v}</label>`);
+}
+const f = document.getElementById("f");
+const d = new Date(); d.setDate(d.getDate() + 1);
+f.date.value = d.toISOString().slice(0, 10);
+
+const map = L.map("map").setView([43.238, 76.945], 12);
+L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+  {attribution: "© OpenStreetMap contributors"}).addTo(map);
+let layer = L.layerGroup().addTo(map);
+
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+f.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const btn = document.getElementById("go"), status = document.getElementById("status");
+  btn.disabled = true; status.textContent = "Агент думает и вызывает инструменты… (30–90 с)";
+  const body = {
+    text: f.text.value, date: f.date.value,
+    start_time: f.start_time.value, end_time: f.end_time.value,
+    budget_kzt: f.budget_kzt.value ? Number(f.budget_kzt.value) : null,
+    interests: [...box.querySelectorAll("input:checked")].map(i => i.value),
+    transport: f.transport.value, with_kids: f.with_kids.value === "true",
+  };
+  try {
+    const r = await fetch("/api/plan", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(body)});
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.detail || r.statusText);
+    render(data); status.textContent = "";
+  } catch (err) {
+    status.textContent = "Ошибка: " + err.message;
+  } finally { btn.disabled = false; }
+});
+
+function render(data) {
+  const it = data.itinerary, rep = data.report;
+  const el = document.getElementById("result");
+  el.style.display = "block";
+  const stops = it.stops.map(s => `
+    <div class="stop">
+      <div><div class="time">${esc(s.arrive)}–${esc(s.leave)}</div>
+        <div class="move">${s.travel_mode === "start" ? "старт" : (s.travel_mode === "walk" ? "пешком" : "такси") + " " + s.travel_min + " мин"}</div></div>
+      <div><b>${esc(s.name)}</b> · ≈${s.est_cost_kzt.toLocaleString("ru")} ₸<br>
+        ${esc(s.why)}<br><a href="${esc(s.source_url)}" target="_blank" rel="noopener">источник</a></div>
+    </div>`).join("");
+  const msgs = rep.errors.map(m => `<p class="msg err">✗ ${esc(m)}</p>`).join("") +
+               rep.warnings.map(m => `<p class="msg wrn">! ${esc(m)}</p>`).join("");
+  el.innerHTML = `
+    <span class="score">проверки: ${Math.round(rep.score * 100)}%</span>
+    <h2 style="margin-top:0">${esc(it.title)}</h2>
+    <p>${esc(it.summary)}</p><p class="move">${esc(it.weather_note)}</p>
+    ${stops}
+    <p><b>Итого ≈ ${rep.computed_cost_kzt.toLocaleString("ru")} ₸</b> (оценка, включая такси)</p>
+    ${msgs}
+    ${it.tips.length ? "<ul>" + it.tips.map(t => `<li>${esc(t)}</li>`).join("") + "</ul>" : ""}
+    <details><summary>Вызовы инструментов (${data.trace.length}) · ходов: ${data.turns}</summary>
+      <pre>${esc(data.trace.map(t => `${t.is_error ? "✗" : "→"} ${t.tool}(${JSON.stringify(t.input)})`).join("\n"))}</pre></details>`;
+  layer.clearLayers();
+  const pts = data.points.map(p => [p.lat, p.lon]);
+  data.points.forEach((p, i) => L.marker([p.lat, p.lon]).bindTooltip(`${i + 1}. ${p.name}`).addTo(layer));
+  if (pts.length) { L.polyline(pts, {color: "#0e7490"}).addTo(layer); map.fitBounds(pts, {padding: [30, 30]}); }
+}
+</script>
+</body>
+</html>

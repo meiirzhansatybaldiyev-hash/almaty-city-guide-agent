@@ -1,0 +1,33 @@
+{
+  "_note": "Hand-written ESTIMATES, not official prices. cost_kzt = typical spend per person (ticket or a meal). Verify before going. Update 'checked' when a member re-checks a value.",
+  "category_defaults": {
+    "museum":     {"cost_kzt": 1500, "duration_min": 90,  "indoor": true},
+    "gallery":    {"cost_kzt": 1000, "duration_min": 60,  "indoor": true},
+    "attraction": {"cost_kzt": 0,    "duration_min": 45,  "indoor": false},
+    "viewpoint":  {"cost_kzt": 0,    "duration_min": 30,  "indoor": false},
+    "theme_park": {"cost_kzt": 5000, "duration_min": 150, "indoor": false},
+    "zoo":        {"cost_kzt": 2500, "duration_min": 120, "indoor": false},
+    "park":       {"cost_kzt": 0,    "duration_min": 60,  "indoor": false},
+    "theatre":    {"cost_kzt": 6000, "duration_min": 150, "indoor": true},
+    "restaurant": {"cost_kzt": 7000, "duration_min": 75,  "indoor": true},
+    "cafe":       {"cost_kzt": 3000, "duration_min": 45,  "indoor": true},
+    "market":     {"cost_kzt": 2000, "duration_min": 60,  "indoor": true},
+    "mall":       {"cost_kzt": 0,    "duration_min": 60,  "indoor": true},
+    "monument":   {"cost_kzt": 0,    "duration_min": 15,  "indoor": false},
+    "religious":  {"cost_kzt": 0,    "duration_min": 30,  "indoor": true}
+  },
+  "overrides": [
+    {"match": ["Медеу", "Medeu"], "category_hint": "attraction", "cost_kzt": 3000, "duration_min": 120, "indoor": false, "kid_friendly": true, "checked": null},
+    {"match": ["Шымбулак", "Shymbulak", "Чимбулак"], "cost_kzt": 12000, "duration_min": 240, "indoor": false, "checked": null},
+    {"match": ["Кок-Тобе", "Kok-Tobe", "Көктөбе"], "cost_kzt": 6000, "duration_min": 120, "indoor": false, "kid_friendly": true, "checked": null},
+    {"match": ["Центральный государственный музей", "Central State Museum"], "cost_kzt": 1500, "duration_min": 120, "indoor": true, "checked": null},
+    {"match": ["Государственный музей искусств", "Kasteyev", "Кастеева"], "cost_kzt": 1500, "duration_min": 90, "indoor": true, "checked": null},
+    {"match": ["Вознесенский", "Ascension Cathedral", "Zenkov"], "cost_kzt": 0, "duration_min": 30, "indoor": true, "checked": null},
+    {"match": ["28 гвардейцев-панфиловцев", "Panfilov"], "cost_kzt": 0, "duration_min": 45, "indoor": false, "checked": null},
+    {"match": ["Зелёный базар", "Зеленый базар", "Green Bazaar", "Көк базар"], "cost_kzt": 3000, "duration_min": 60, "indoor": true, "checked": null},
+    {"match": ["Музей народных музыкальных инструментов", "Musical Instruments"], "cost_kzt": 1000, "duration_min": 60, "indoor": true, "checked": null},
+    {"match": ["Алматинский зоопарк", "Almaty Zoo"], "cost_kzt": 2500, "duration_min": 120, "indoor": false, "kid_friendly": true, "checked": null},
+    {"match": ["Ботанический сад", "Botanical Garden"], "cost_kzt": 1500, "duration_min": 90, "indoor": false, "checked": null},
+    {"match": ["Парк Первого Президента", "First President"], "cost_kzt": 0, "duration_min": 60, "indoor": false, "checked": null}
+  ]
+}

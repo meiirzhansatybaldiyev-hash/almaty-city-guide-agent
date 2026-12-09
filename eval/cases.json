@@ -1,0 +1,14 @@
+[
+  {"id": "museums-budget", "days_ahead": 2, "text": "Люблю музеи и историю, хочу пообедать казахской кухней. Бюджет небольшой.", "start_time": "10:00", "end_time": "18:00", "budget_kzt": 15000, "interests": ["museums", "food"]},
+  {"id": "monday-museums", "days_ahead": "next_monday", "text": "В понедельник хочу сходить в музеи и галереи.", "start_time": "10:00", "end_time": "18:00", "budget_kzt": 20000, "interests": ["museums", "art"]},
+  {"id": "mountains", "days_ahead": 3, "text": "I want mountain views and fresh air, then dinner in the city.", "start_time": "09:00", "end_time": "21:00", "budget_kzt": 40000, "interests": ["mountains", "food"]},
+  {"id": "walk-only", "days_ahead": 1, "text": "Только пешком по центру: парки, собор, кофе.", "start_time": "11:00", "end_time": "17:00", "budget_kzt": 10000, "interests": ["nature", "history", "food"], "transport": "walk"},
+  {"id": "kids", "days_ahead": 4, "text": "Мы с двумя детьми 6 и 9 лет, нужно что-то интересное для них и обед.", "start_time": "10:00", "end_time": "18:00", "budget_kzt": 35000, "interests": ["kids", "food"], "with_kids": true},
+  {"id": "short-evening", "days_ahead": 2, "text": "У меня только вечер после работы, хочу красиво поужинать и посмотреть город.", "start_time": "17:00", "end_time": "22:00", "budget_kzt": 25000, "interests": ["food", "mountains"]},
+  {"id": "tiny-budget", "days_ahead": 5, "text": "Студент, денег почти нет, хочу увидеть главное.", "start_time": "10:00", "end_time": "19:00", "budget_kzt": 5000, "interests": ["history", "nature"]},
+  {"id": "culture-theatre", "days_ahead": 6, "text": "Культурная программа: музей днём, театр вечером.", "start_time": "12:00", "end_time": "22:30", "budget_kzt": 30000, "interests": ["culture", "museums"]},
+  {"id": "shopping-food", "days_ahead": 3, "text": "Хочу на Зелёный базар за сувенирами, потом торговый центр и вкусно поесть.", "start_time": "10:00", "end_time": "19:00", "budget_kzt": 30000, "interests": ["shopping", "food"]},
+  {"id": "english-business", "days_ahead": 7, "text": "Business traveller with a free afternoon. Something iconic, not too far, back by 7pm.", "start_time": "13:00", "end_time": "19:00", "budget_kzt": 20000, "interests": ["culture"]},
+  {"id": "nature-full-day", "days_ahead": 8, "text": "Целый день на природе, парки и смотровые площадки.", "start_time": "09:00", "end_time": "20:00", "budget_kzt": 25000, "interests": ["nature", "mountains"]},
+  {"id": "far-date", "days_ahead": 40, "text": "Приезжаю через месяц, хочу классический день туриста.", "start_time": "10:00", "end_time": "20:00", "budget_kzt": 30000, "interests": ["history", "food", "mountains"]}
+]

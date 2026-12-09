@@ -1,59 +1,105 @@
-# almaty-city-guide-agent
-AI-powered personalized travel planning agent for Almaty, Kazakhstan
 # Almaty City Guide Agent
 
-AI-powered personalized travel
-planning agent for Almaty, Kazakhstan.
+An AI agent that plans **one realistic day in Almaty**: it checks the weather, searches a
+database of real places (OpenStreetMap), checks opening hours, estimates travel time and cost,
+and returns a timeline with a map, a budget and a source link for every stop.
+A deterministic validator re-checks every plan; the agent gets one chance to fix what it finds.
 
-## Team Members
+Final project, Narxoz University — course CSS4007, section CSS4007-ENG-5.
+See `PLAN.md` for the plan and `DECISIONS.md` for decisions.
 
-- Satybaldiyev Meyirzhan
-  - Student ID: S23068506
-- Zhaksybai Daulet
-  - Student ID: S23068893
-- Amantaeva Aruzhan
-  - Student ID: S23069975
+## Team
 
-Course: CSS4007
-Section: CSS4007-ENG-5
+| Member | Student ID |
+|---|---|
+| Satybaldiyev Meyirzhan | S23068506 |
+| Zhaksybai Daulet | S23068893 |
+| Amantaeva Aruzhan | S23069975 |
 
-## Project Description
+The first prototype (Gemini, places hard-coded in the prompt) is kept in
+`notebooks/prototype_gemini.ipynb` for history.
 
-Our project is an AI-powered travel
-assistant that creates personalized
-one-day itineraries in Almaty.
+## What it does
 
-The agent considers:
-- User interests
-- Travel budget
-- Weather conditions
-- Attraction opening hours
-- Available time
+- Input: free-text request (RU / EN) + date, time window, budget (KZT), interests, walking-only, with kids.
+- The agent (Claude, tool use) calls `get_weather`, `search_places`, `check_open`, `travel`,
+  then `submit_itinerary`.
+- Output: ordered stops with arrive/leave time, travel mode/time, estimated cost, reason and source;
+  total cost; weather note; warnings from the validator; the list of tool calls.
 
-## Technologies
+## Setup (clean machine)
 
-- n8n AI Agent
-- OpenStreetMap
-- Open-Meteo API
-- AI Language Model
+Requirements: Python 3.12+, an Anthropic API key (https://console.anthropic.com → API keys).
 
-## MVP
+```
+git clone <this repo>
+cd almaty-guide
+python -m venv .venv
+.venv\Scripts\activate          # Windows
+# source .venv/bin/activate     # macOS / Linux
+pip install -r requirements.txt
+copy .env.example .env          # Windows  (cp .env.example .env on macOS / Linux)
+```
 
-- 10 Almaty attractions
-- Personalized itineraries
-- Weather integration
-- Budget estimation
-- 10 test requests
+Put your key into `.env` (`ANTHROPIC_API_KEY=...`). `.env` is git-ignored — never commit it.
 
-## Evaluation
+## Run
 
-The agent will be evaluated based on:
-- Information accuracy
-- Route quality
-- Budget estimation
-- Opening hours accuracy
-- User preference matching
+Web app:
 
-## Project Status
+```
+uvicorn guide.app:app --reload
+```
 
-In development.
+Open http://127.0.0.1:8000.
+
+Command line:
+
+```
+python -m guide "Музеи и казахская кухня, бюджет небольшой" --budget 15000 --interests museums,food
+```
+
+## Tests (offline, no API key needed)
+
+```
+python -m pytest -q
+```
+
+## Evaluation of the AI feature
+
+```
+python eval/run_eval.py --limit 3      # quick run
+python eval/run_eval.py                # all 12 cases, agent vs. no-tools baseline
+```
+
+Each plan is scored by `guide/validator.py` on 9 criteria (grounded, open, feasible, time window,
+budget, weather, interests, sourced, enough stops). The baseline is the same model in a single call
+without tools. Results go to `eval/results/` and a table is printed. Latest results: see
+`eval/REPORT.md` (to be written after the first full run).
+
+Cost note: one agent plan is ~6–12 model calls. Set `GUIDE_MODEL=claude-haiku-5-5` in `.env` for
+cheap development runs.
+
+## Data
+
+- Places: © OpenStreetMap contributors, ODbL — fetched with `python scripts/fetch_places.py`
+  into `data/places.json` (committed, so the app runs offline from Overpass).
+- Prices and visit durations: `data/curated.json`, hand-written **estimates**, not official prices.
+- Weather: Open-Meteo (https://open-meteo.com), free, no key.
+
+## Libraries
+
+anthropic, FastAPI, Uvicorn, Pydantic, httpx, python-dotenv, pytest; Leaflet for the map (CDN).
+
+## Repository map
+
+| Path | What |
+|---|---|
+| `guide/agent.py` | Agent loop (Claude tool use) + self-correction |
+| `guide/tools.py` | Tool schemas and their implementation |
+| `guide/validator.py` | 9 rubric checks, shared by app and eval |
+| `guide/baseline.py` | No-tools baseline |
+| `guide/app.py`, `guide/static/` | Web app |
+| `eval/` | Test cases and evaluation script |
+| `tests/` | Unit tests (offline) |
+| `PLAN.md`, `AGENTS.md`, `DECISIONS.md`, `REFLECTION.md`, `agent-logs/` | Course deliverables |

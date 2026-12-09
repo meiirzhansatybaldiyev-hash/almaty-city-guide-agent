@@ -1,0 +1,1 @@
+"""Almaty City Guide Agent."""

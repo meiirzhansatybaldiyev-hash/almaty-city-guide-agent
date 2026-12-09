@@ -1,0 +1,74 @@
+from datetime import time
+
+from guide.models import Itinerary, Stop, TripRequest
+from guide.validator import CRITERIA, validate
+from tests.fakes import MONDAY, SATURDAY, corpus, dry_weather, rainy_afternoon
+
+U = "https://www.openstreetmap.org/node/"
+
+
+def good_plan() -> Itinerary:
+    return Itinerary(title="t", summary="s", stops=[
+        Stop(place_id="node/1", name="Центральный государственный музей", arrive="10:00", leave="12:00", source_url=U + "1"),
+        Stop(place_id="node/2", name="Кафе Жибек", arrive="12:15", leave="13:30", travel_mode="walk", travel_min=5, source_url=U + "2"),
+        Stop(place_id="node/4", name="Кок-Тобе", arrive="14:00", leave="16:00", travel_mode="taxi", travel_min=13, source_url=U + "4"),
+    ])
+
+
+def req(**kw) -> TripRequest:
+    base = dict(text="x", date=SATURDAY, start_time=time(10), end_time=time(20),
+                budget_kzt=20000, interests=["museums", "food"])
+    return TripRequest(**{**base, **kw})
+
+
+def test_good_plan_passes_everything():
+    r = validate(good_plan(), req(), corpus(), dry_weather(SATURDAY))
+    assert r.errors == [], r.errors
+    assert set(r.checks) == set(CRITERIA) and r.score == 1.0
+
+
+def test_closed_on_monday():
+    r = validate(good_plan(), req(date=MONDAY), corpus(), dry_weather(MONDAY))
+    assert r.checks["open"] is False
+    assert any("closed" in e for e in r.errors)
+
+
+def test_hallucinated_place_fails_grounding():
+    plan = good_plan()
+    plan.stops[1] = Stop(name="Несуществующий ресторан", arrive="12:15", leave="13:30", source_url="https://x")
+    r = validate(plan, req(), corpus(), dry_weather(SATURDAY))
+    assert r.checks["grounded"] is False
+
+
+def test_baseline_names_resolve_without_ids():
+    plan = good_plan()
+    for s in plan.stops:
+        s.place_id = None
+    assert validate(plan, req(), corpus(), dry_weather(SATURDAY)).checks["grounded"] is True
+
+
+def test_impossible_transfer():
+    plan = good_plan()
+    plan.stops[2].arrive = "13:31"  # 13 min taxi needed
+    r = validate(plan, req(), corpus(), dry_weather(SATURDAY))
+    assert r.checks["feasible"] is False
+
+
+def test_budget_uses_our_estimates():
+    r = validate(good_plan(), req(budget_kzt=5000), corpus(), dry_weather(SATURDAY))
+    assert r.checks["budget"] is False and r.computed_cost_kzt > 5000
+
+
+def test_outdoor_in_rain():
+    r = validate(good_plan(), req(), corpus(), rainy_afternoon(SATURDAY))
+    assert r.checks["weather"] is False  # Кок-Тобе at 14:00, 90% rain
+
+
+def test_interest_not_covered_and_time_window():
+    r = validate(good_plan(), req(interests=["kids"], end_time=time(15)), corpus(), dry_weather(SATURDAY))
+    assert r.checks["interests"] is False and r.checks["time_window"] is False
+
+
+def test_walk_only_rejects_taxi():
+    r = validate(good_plan(), req(transport="walk"), corpus(), dry_weather(SATURDAY))
+    assert r.checks["feasible"] is False
