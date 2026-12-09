@@ -23,6 +23,8 @@ class Place:
     source_url: str
     website: str | None = None
     name_en: str | None = None
+    name_local: str | None = None
+    name_kk: str | None = None
     cuisine: str | None = None
     cost_kzt: int = 0
     duration_min: int = 60
@@ -32,6 +34,10 @@ class Place:
     @property
     def coords(self) -> tuple[float, float]:
         return (self.lat, self.lon)
+
+    @property
+    def all_names(self) -> list[str]:
+        return [n for n in (self.name, self.name_local, self.name_kk, self.name_en) if n]
 
     def brief(self, origin: tuple[float, float] | None = None) -> dict:
         d = {
@@ -56,12 +62,14 @@ class Place:
 def _enrich(raw: dict, curated: dict) -> Place:
     p = Place(**{k: raw.get(k) for k in
                  ("id", "name", "category", "lat", "lon", "opening_hours", "source_url",
-                  "website", "name_en", "cuisine")})
+                  "website", "name_en", "name_local", "name_kk", "cuisine")})
     defaults = curated["category_defaults"].get(p.category, {})
     for k, v in defaults.items():
         setattr(p, k, v)
-    names = f"{p.name} {p.name_en or ''}".lower()
+    names = " ".join(p.all_names).lower()
     for ov in curated["overrides"]:
+        if "categories" in ov and p.category not in ov["categories"]:
+            continue
         if any(m.lower() in names for m in ov["match"]):
             for k in ("cost_kzt", "duration_min", "indoor", "kid_friendly"):
                 if k in ov:
@@ -105,7 +113,7 @@ def search(
             continue
         if max_cost_kzt is not None and p.cost_kzt > max_cost_kzt:
             continue
-        hay = f"{p.name} {p.name_en or ''} {p.cuisine or ''}".lower()
+        hay = " ".join([*p.all_names, p.cuisine or ""]).lower()
         if words and not any(w in hay for w in words):
             continue
         if near and radius_km and geo.haversine_km(near, p.coords) > radius_km:

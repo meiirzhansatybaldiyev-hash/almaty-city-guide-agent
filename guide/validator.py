@@ -51,7 +51,7 @@ def resolve(stop_id: str | None, name: str, corpus: dict[str, Place]) -> Place |
         return corpus[stop_id]
     key = name.strip().lower()
     for p in corpus.values():
-        if key in (p.name.lower(), (p.name_en or "").lower()):
+        if key in (n.lower() for n in p.all_names):
             return p
     return None
 

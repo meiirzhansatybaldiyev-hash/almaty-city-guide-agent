@@ -8,53 +8,72 @@ from __future__ import annotations
 
 import json
 import sys
+import time
 from pathlib import Path
 
 import httpx
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "data" / "places.json"
-OVERPASS = "https://overpass-api.de/api/interpreter"
+MIRRORS = [
+    "https://overpass-api.de/api/interpreter",
+    "https://overpass.kumi.systems/api/interpreter",
+    "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+]
 # south, west, north, east — city + Medeu/Shymbulak in the foothills
 BBOX = "43.10,76.75,43.40,77.12"
 
-SELECTORS = {
-    'tourism="museum"': "museum",
-    'tourism="gallery"': "gallery",
-    'tourism="attraction"': "attraction",
-    'tourism="viewpoint"': "viewpoint",
-    'tourism="theme_park"': "theme_park",
-    'tourism="zoo"': "zoo",
-    'leisure="park"': "park",
-    'leisure="garden"': "park",
-    'amenity="theatre"': "theatre",
-    'amenity="restaurant"': "restaurant",
-    'amenity="cafe"': "cafe",
-    'amenity="marketplace"': "market",
-    'shop="mall"': "mall",
-    'historic="monument"': "monument",
-    'historic="memorial"': "monument",
-    'amenity="place_of_worship"["building"~"cathedral|mosque|church"]': "religious",
-}
+# (OSM key, OSM value, our category); first match wins
+SELECTORS = [
+    ("tourism", "museum", "museum"),
+    ("tourism", "gallery", "gallery"),
+    ("tourism", "theme_park", "theme_park"),
+    ("tourism", "zoo", "zoo"),
+    ("tourism", "viewpoint", "viewpoint"),
+    ("tourism", "attraction", "attraction"),
+    ("amenity", "theatre", "theatre"),
+    ("amenity", "restaurant", "restaurant"),
+    ("amenity", "cafe", "cafe"),
+    ("amenity", "marketplace", "market"),
+    ("shop", "mall", "mall"),
+    ("leisure", "park", "park"),
+    ("leisure", "garden", "park"),
+    ("historic", "monument", "monument"),
+    ("historic", "memorial", "monument"),
+    ("amenity", "place_of_worship", "religious"),
+    ("leisure", "ice_rink", "attraction"),  # Medeu
+    ("aerialway", "station", "attraction"),  # Kok-Tobe / Shymbulak cable cars
+]
+RELIGIOUS_BUILDINGS = ("cathedral", "mosque", "church")
 # restaurants/cafes are numerous: keep only ones with opening hours
 NEEDS_HOURS = {"restaurant", "cafe"}
+# Landmarks whose OSM tags don't match any selector (found by probing OSM, see DECISIONS.md)
+FORCED = {
+    "way/171504564": "attraction",  # Медеу (leisure=sports_centre)
+    "way/1254871130": "attraction",  # Шымбулак (landuse=winter_sports)
+}
 
 
 def build_query() -> str:
     parts = []
-    for sel in SELECTORS:
-        for kind in ("node", "way"):
-            parts.append(f'{kind}[{sel}]["name"]({BBOX});')
+    for key, value, cat in SELECTORS:
+        extra = f'["building"~"{"|".join(RELIGIOUS_BUILDINGS)}"]' if cat == "religious" else ""
+        for kind in ("node", "way", "relation"):
+            parts.append(f'{kind}["{key}"="{value}"]{extra}["name"]({BBOX});')
+    by_kind: dict[str, list[str]] = {}
+    for osm_id in FORCED:
+        kind, num = osm_id.split("/")
+        by_kind.setdefault(kind, []).append(num)
+    for kind, nums in by_kind.items():
+        parts.append(f"{kind}(id:{','.join(nums)});")
     return f"[out:json][timeout:120];({''.join(parts)});out center tags;"
 
 
 def category_of(tags: dict) -> str | None:
-    """First matching selector wins (same order as SELECTORS)."""
-    for sel, cat in SELECTORS.items():
-        key, value = sel.split("[")[0].split("=")
-        if tags.get(key) != value.strip('"'):
+    for key, value, cat in SELECTORS:
+        if tags.get(key) != value:
             continue
-        if cat == "religious" and tags.get("building") not in ("cathedral", "mosque", "church"):
+        if cat == "religious" and tags.get("building") not in RELIGIOUS_BUILDINGS:
             continue
         return cat
     return None
@@ -62,7 +81,7 @@ def category_of(tags: dict) -> str | None:
 
 def convert(el: dict) -> dict | None:
     tags = el.get("tags", {})
-    cat = category_of(tags)
+    cat = FORCED.get(f"{el['type']}/{el['id']}") or category_of(tags)
     if not cat:
         return None
     if cat in NEEDS_HOURS and "opening_hours" not in tags:
@@ -72,9 +91,12 @@ def convert(el: dict) -> dict | None:
     if lat is None or lon is None:
         return None
     osm_id = f"{el['type']}/{el['id']}"
+    # Many Almaty objects have a Kazakh `name`; show Russian when available, keep all for search
     return {
         "id": osm_id,
-        "name": tags.get("name"),
+        "name": tags.get("name:ru") or tags.get("name"),
+        "name_local": tags.get("name"),
+        "name_kk": tags.get("name:kk"),
         "name_en": tags.get("name:en"),
         "category": cat,
         "lat": round(lat, 6),
@@ -86,14 +108,29 @@ def convert(el: dict) -> dict | None:
     }
 
 
+def query_overpass(query: str) -> list[dict]:
+    """Try each mirror a few times: public Overpass servers often answer 429/502/504 under load."""
+    last: Exception | None = None
+    for attempt in range(3):
+        for url in MIRRORS:
+            print(f"Querying {url} (attempt {attempt + 1})…", file=sys.stderr)
+            try:
+                r = httpx.post(url, data={"data": query}, timeout=180,
+                               headers={"User-Agent": "almaty-guide-student-project/0.1"})
+                r.raise_for_status()
+                return r.json()["elements"]
+            except (httpx.HTTPError, ValueError, KeyError) as exc:
+                print(f"  failed: {exc}", file=sys.stderr)
+                last = exc
+        time.sleep(20 * (attempt + 1))
+    raise RuntimeError(f"All Overpass mirrors failed: {last}")
+
+
 def main() -> int:
-    print("Querying Overpass…", file=sys.stderr)
-    r = httpx.post(OVERPASS, data={"data": build_query()}, timeout=180,
-                   headers={"User-Agent": "almaty-guide-student-project/0.1"})
-    r.raise_for_status()
+    elements = query_overpass(build_query())
     seen: set[tuple[str, int, int]] = set()
     places = []
-    for el in r.json()["elements"]:
+    for el in elements:
         p = convert(el)
         if not p:
             continue

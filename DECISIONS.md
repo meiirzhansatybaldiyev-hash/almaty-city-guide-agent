@@ -38,6 +38,20 @@ client offline. A hosted agent (Managed Agents) would hide the loop we must expl
 Overpass API is free but rate-limited and sometimes slow. `scripts/fetch_places.py` builds
 `data/places.json`; the app and tests only read the file. OSM data is ODbL — attribution in README.
 
+## 2026-12-09 — Agent mistake: the first corpus missed every famous landmark
+The first version of `scripts/fetch_places.py` (written by the coding agent) built a broken
+Overpass query (bad brackets → HTTP 400). After the fix it fetched 934 places, but a manual check
+for "Медеу, Кок-Тобе, Шымбулак, Central Museum, Kasteev, Green Bazaar, Zoo" found **none** of them.
+How we noticed: a small script that searches the corpus for 11 must-have landmarks.
+Causes: (1) the query asked only for OSM nodes and ways, but the museum, Panfilov park,
+Botanical garden and Green Bazaar are *relations*; (2) the main `name` tag is often Kazakh, so
+Russian searches failed; (3) Medeu is `leisure=sports_centre` and Shymbulak `landuse=winter_sports`.
+Fix: query relations too, store `name:ru` / `name:kk` / local name and search all of them, add
+`aerialway=station` and `leisure=ice_rink`, and a short `FORCED` list of landmark ids.
+Result: 969 places, all 11 landmarks present. Also: curated price overrides are now limited by
+category, so the cafe called "Медеу" no longer gets the ice rink's price.
+Also added retries and mirror servers because Overpass often answers 502/504.
+
 ## 2026-12-09 — Prices are curated estimates
 OSM has no ticket prices. `data/curated.json` has default cost by category and overrides for
 well-known places, marked as estimates. The UI says "≈" and "check before you go".
