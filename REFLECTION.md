@@ -71,7 +71,29 @@ outputs.
 ## Personal reflections (each member writes their own, 1–2 paragraphs)
 
 ### Zhaksybai Daulet
-_What did you do yourself, what did you hand to the agent, what surprised you, what did you learn?_
+_(Drafted with Claude Code from our session log — `agent-logs/` — and checked by me.)_
+
+My part in the plan was the agent loop, prompts, tool schemas and the baseline. In practice I worked
+as the person who directs and supervises the coding agent, in one long session that is now in
+`agent-logs/`. I wrote almost none of the code myself. I gave the task (the course requirements
+and our idea), made the decisions the agent was not allowed to make, and did the steps that need
+my own accounts. The decisions: install git, GitHub CLI and Python; use the paid Claude API
+instead of free models; and use our existing team repository. At first the agent started to set
+up a new separate repository, and I stopped it. My own steps: signing in to GitHub, approving the
+login code, buying the API key and putting it into `.env` myself, so the key never went through
+the chat. When I asked "is that all?", the agent listed what was still missing for the course
+(REFLECTION, agent-logs, commits from every member, revoking the old Gemini key).
+
+What surprised me is that the agent's code almost always *ran* and the tests passed, but it was
+still wrong in places that only show up when you look at real output. The place database had no
+famous landmarks at all. The cost looked a thousand times too small. The name matching was so
+loose that it counted a street as a restaurant. It also changed our own rubric twice, and each
+time it had to explain why in DECISIONS. So my lesson is that "the tests are green" is not the
+same as "it works": with an agent the work shifts from writing code to checking results and
+making decisions. The other lesson is about money and time. The tools cost real money (about $4
+for one full eval), and setting up the environment on Windows took longer than writing the agent.
+Next time I would start the evaluation earlier and split the work into smaller commits with the
+team from the beginning, instead of one big session near the deadline.
 
 ### Satybaldiyev Meyirzhan
 _…_
