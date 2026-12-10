@@ -23,6 +23,7 @@ def main() -> int:
     ap.add_argument("--interests", default="")
     ap.add_argument("--walk", action="store_true", help="walking only")
     ap.add_argument("--kids", action="store_true")
+    ap.add_argument("--critic", action="store_true", help="second agent reviews the plan, planner may revise")
     ap.add_argument("--json", action="store_true", help="print the full result as JSON")
     a = ap.parse_args()
 
@@ -36,7 +37,7 @@ def main() -> int:
         transport="walk" if a.walk else "any",
         with_kids=a.kids,
     )
-    res = plan_day(req)
+    res = plan_day(req, critic=a.critic)
     if a.json:
         print(json.dumps(res.to_dict(), ensure_ascii=False, indent=2))
         return 0 if res.itinerary else 1
@@ -51,6 +52,12 @@ def main() -> int:
     print(f"\nTotal ≈ {res.report.computed_cost_kzt} KZT (estimate). Score {res.report.score:.2f}")
     for w in res.report.errors + res.report.warnings:
         print("!", w)
+    if res.review:
+        r = res.review
+        print(f"\nCritic: {r['verdict']}, {r['score']}/10 — {r['summary']}"
+              + (" (plan revised)" if res.revised else ""))
+        for i in r["issues"]:
+            print(f"  [{i['severity']}] {i['problem']} → {i['suggestion']}")
     print(f"\nTool calls: {len(res.trace)}, turns: {res.turns}, tokens: {res.usage}")
     return 0
 

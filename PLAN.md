@@ -38,6 +38,21 @@ places: it must call tools over our own data and services.
 After the agent submits, a **deterministic validator** re-checks the plan. If it finds hard
 violations the agent gets them back once and can fix the plan (self-correction step).
 
+**Second agent: the critic** (`guide/critic.py`, optional: `--critic`, or the checkbox in the UI).
+Code can check hard rules but not quality. A second Claude agent with *read-only* tools
+(`get_weather`, `search_places`, `check_open`, `travel`) reviews the accepted plan as a local
+guide would: fit to the request, meal times, variety, pace, suitability for kids, missed
+highlights. It returns a structured review (`submit_review`: approve/revise, score 1–10,
+issues with suggestions). On "revise" with a major issue, the planner gets the review and
+revises the plan once. The revision is kept only if the validator score does not drop.
+
+```
+request → planner agent (tools) → validator ─┬─ errors → planner fixes once
+                                              └─ ok → critic agent (read-only tools)
+                                                        ├─ approve → plan
+                                                        └─ revise → planner revises → validator → keep if not worse
+```
+
 ## 4. Evaluation (how we measure that it works)
 
 - `eval/cases.json`: 12+ fixed requests with machine-checkable constraints
@@ -54,6 +69,9 @@ violations the agent gets them back once and can fix the plan (self-correction s
   9. **Enough stops** — at least 3 stops (otherwise an empty plan would pass everything).
 - **Baseline**: the same model in one call, no tools, asked for the same JSON.
   We report the rubric score of agent vs baseline per criterion.
+- **Planner vs planner + critic**: the rubric cannot see quality, so a blind pairwise judge
+  (`eval/judge.py`, a different model) compares the two plans for each case, in both orders;
+  a win counts only if it holds in both orders.
 - A small human check: 2 group members rate 5 plans each on usefulness 1–5.
 
 ## 5. Tech
@@ -91,6 +109,7 @@ Stretch:
 |---|---|---|
 | Agent loop, prompts, tool schemas | `guide/agent.py`, `guide/tools.py`, `guide/baseline.py` | Zhaksybai Daulet |
 | Data: corpus, curated prices, opening hours, travel model | `scripts/`, `data/`, `guide/places.py`, `guide/opening_hours.py`, `guide/geo.py`, `guide/weather.py` | Satybaldiyev Meyirzhan |
+| Second agent (critic), pairwise judge | `guide/critic.py`, `eval/judge.py` | Satybaldiyev Meyirzhan |
 | Web UI, validator, evaluation and report | `guide/app.py`, `guide/static/`, `guide/validator.py`, `eval/` | Amantaeva Aruzhan |
 
 ## 9. Risks

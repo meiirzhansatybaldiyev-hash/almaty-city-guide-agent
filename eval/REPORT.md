@@ -63,3 +63,25 @@ All three return the same JSON itinerary and are checked by the same determinist
   "attraction" (this moved the agent's `interests` from 92% to 100% on rescoring the same plans).
 - Not measured: whether a real person would enjoy the plan. A small human rating by the team
   would be the next step.
+
+## Second agent: planner + critic (in progress)
+
+`guide/critic.py` adds a reviewer agent (see PLAN.md §3, DECISIONS.md). The 9-criterion rubric
+cannot measure what it improves, so it is compared with the planner alone by a blind pairwise
+judge (`eval/judge.py`).
+
+First real run (one case, "one day, mountains and good food", 30 000 KZT):
+
+| | planner alone | planner + critic |
+|---|---|---|
+| stops | Medeu → Panfilov park → Green Bazaar → Daredzhani → Kok-Tobe | Medeu → Panfilov park → Green Bazaar → Kok-Tobe → Daredzhani |
+| validator | 100 % | 100 % |
+| critic | — | 6/10, "revise": lunch at the bazaar and a second lunch 15 min later, no dinner; Kok-Tobe after sunset |
+
+The planner swapped the last two stops: Kok-Tobe before sunset, then dinner. Cost of this run:
+≈ $0.31 in total, of which the critic itself ≈ 17 k tokens / ≈ $0.07; the rest is the planner,
+including its revision round (the planner alone averaged ≈ $0.17 per plan in the eval above).
+
+**Pending:** the full 12-case run (`python eval/run_eval.py --only agent_critic --add-to <results>`
+then `python eval/judge.py <results> agent agent_critic`) stopped at the first case because the API
+credit ran out. The table will be added after the rerun.
