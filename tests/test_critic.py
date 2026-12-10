@@ -86,3 +86,22 @@ def test_critic_mode_gives_the_planner_no_extra_turns_before_the_review():
                          for i in range(agent.MAX_TURNS)] + talk)
     res = plan_day(REQ, client=client, corpus=corpus(), weather_fn=dry_weather, model="m", critic=True)
     assert res.itinerary is None and res.turns == agent.MAX_TURNS
+
+
+def test_events_and_edit_mode():
+    events = []
+    client = FakeClient([
+        response(tool_use("a", "submit_itinerary", GOOD)),
+        response(tool_use("c1", "travel", {"from_place_id": "node/2", "to_place_id": "node/5"})),
+        response(tool_use("r", "submit_review", review("revise"))),
+        response(tool_use("b", "submit_itinerary", BETTER)),
+    ])
+    from guide.models import Itinerary
+    edit = {"itinerary": Itinerary.model_validate(GOOD), "stop_index": 3, "wish": "что-то в горах"}
+    plan_day(REQ, client=client, corpus=corpus(), weather_fn=dry_weather, model="m", critic=True,
+             on_event=events.append, edit=edit)
+    seq = [(e.get("agent"), e.get("tool") or e.get("stage")) for e in events]
+    assert seq == [("planner", "submit_itinerary"), (None, "critic"), ("critic", "travel"),
+                   ("critic", "submit_review"), (None, "revise"), ("planner", "submit_itinerary")]
+    first = client.requests[0]["messages"][0]["content"]
+    assert "EDIT of an existing plan" in first and "Replace stop 3 (Кок-Тобе)" in first and "в горах" in first

@@ -102,7 +102,7 @@ def search(
     max_cost_kzt: int | None = None,
     limit: int = 10,
 ) -> list[Place]:
-    words = [w.lower() for w in (keywords or "").split() if len(w) > 2]
+    words = expand_keywords(keywords)
     out = []
     for p in corpus.values():
         if categories and p.category not in categories:
@@ -127,6 +127,28 @@ def search(
 
     out.sort(key=rank)
     return out[:limit]
+
+
+# In Almaty OSM data local food is mostly tagged cuisine=regional, so a search for "kazakh" or
+# "плов" must also match it. Keys are word stems; values are cuisine tags to add.
+CUISINE_SYNONYMS: dict[str, tuple[str, ...]] = {
+    "казах": ("kazakh", "regional"), "қазақ": ("kazakh", "regional"), "kazakh": ("kazakh", "regional"),
+    "национал": ("kazakh", "regional"), "national": ("kazakh", "regional"), "local": ("regional", "local"),
+    "плов": ("regional", "uzbek"), "plov": ("regional", "uzbek"), "палау": ("regional", "uzbek"),
+    "бешбармак": ("kazakh", "regional"), "beshbarmak": ("kazakh", "regional"),
+    "узбек": ("uzbek",), "uzbek": ("uzbek",), "чайхан": ("uzbek", "regional"),
+    "кофе": ("coffee_shop",), "coffee": ("coffee_shop",), "пицц": ("pizza",), "pizza": ("pizza",),
+}
+
+
+def expand_keywords(keywords: str | None) -> list[str]:
+    words = [w.lower() for w in (keywords or "").split() if len(w) > 2]
+    out = list(words)
+    for w in words:
+        for stem, tags in CUISINE_SYNONYMS.items():
+            if w.startswith(stem) or stem.startswith(w):
+                out += [t for t in tags if t not in out]
+    return out
 
 
 def to_dicts(places: list[Place], origin: tuple[float, float] | None = None) -> list[dict]:

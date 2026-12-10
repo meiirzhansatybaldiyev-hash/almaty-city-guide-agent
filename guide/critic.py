@@ -67,7 +67,8 @@ Judge what code cannot:
 You may use the read-only tools to verify facts and to find better alternatives. Suggest only
 places returned by search_places, with their place_id. Be fair: a good plan should be approved.
 Use verdict "revise" only for major issues that a revision can realistically fix.
-Call submit_review exactly once. Write problem/suggestion/summary in the user's language."""
+Call submit_review exactly once. Write problem/suggestion/summary in constraints.lang
+(ru = Russian, kk = Kazakh, en = English)."""
 
 
 @dataclass
@@ -112,6 +113,7 @@ def review_plan(
     ctx: ToolContext,
     model: str | None = None,
     validator_report: dict | None = None,
+    on_event: Any = None,
 ) -> CriticResult:
     from .agent import DEFAULT_MODEL, FALLBACK_MODELS, USAGE_FIELDS
 
@@ -155,7 +157,11 @@ def review_plan(
             if tu.name == "submit_review":
                 res.review = args
                 res.trace.append({"tool": "submit_review", "input": args, "output": "", "is_error": False})
+                if on_event:
+                    on_event({"agent": "critic", "tool": "submit_review", "input": args})
                 return res
+            if on_event:
+                on_event({"agent": "critic", "tool": tu.name, "input": args})
             try:
                 if tu.name not in READ_ONLY_TOOLS:
                     raise KeyError(f"Tool {tu.name!r} is not available to the critic")

@@ -89,6 +89,22 @@ def resolve(stop_id: str | None, name: str, corpus: dict[str, Place]) -> Place |
     return best
 
 
+def _legs(it: Itinerary, req: TripRequest, places: list[Place | None]) -> list:
+    """For each stop after the first: (mode used, its option or None if not allowed/available, Travel)."""
+    out: list = [None]
+    for i in range(1, len(it.stops)):
+        p0, p1 = places[i - 1], places[i]
+        if not (p0 and p1):
+            out.append(None)
+            continue
+        t = geo.estimate(p0.coords, p1.coords, req.transport, req.date)
+        mode = it.stops[i].travel_mode
+        if mode == "start":  # a stop after the first must say how the user got there
+            mode = t.recommended_mode
+        out.append((mode, t.mode(mode), t))
+    return out
+
+
 def validate(it: Itinerary, req: TripRequest, corpus: dict[str, Place], weather: dict) -> Report:
     r = Report()
     places = [resolve(s.place_id, s.name, corpus) for s in it.stops]
@@ -114,8 +130,9 @@ def validate(it: Itinerary, req: TripRequest, corpus: dict[str, Place], weather:
             r.errors.append(f"{p.name} is closed during {s.arrive}-{s.leave} ({why}).")
     r.checks["open"] = any(places) and not closed
 
-    # 3. feasible timeline + walking-only constraint
+    # 3. feasible timeline + allowed transport modes
     infeasible = False
+    legs = _legs(it, req, places)
     for i, s in enumerate(it.stops):
         a, b = minutes(hhmm_to_time(s.arrive)), minutes(hhmm_to_time(s.leave))
         if b < a:
@@ -130,18 +147,22 @@ def validate(it: Itinerary, req: TripRequest, corpus: dict[str, Place], weather:
             r.errors.append(f"{prev.name} and {s.name} overlap in time.")
             continue
         p0, p1 = places[i - 1], places[i]
-        if p0 and p1:
-            t = geo.estimate(p0.coords, p1.coords)
-            need = t.walk_min if req.transport == "walk" else t.recommended_min
-            if gap + TRANSFER_SLACK_MIN < need:
-                infeasible = True
-                r.errors.append(
-                    f"Only {gap} min from {p0.name} to {p1.name}, need ~{need} min "
-                    f"({t.distance_km} km)."
-                )
-        if req.transport == "walk" and s.travel_mode == "taxi":
+        leg = legs[i]
+        if leg is None:
+            continue
+        mode, opt, t = leg
+        if opt is None:
             infeasible = True
-            r.errors.append(f"User wants to walk, but the plan uses a taxi to {s.name}.")
+            why = ("is not allowed by the user" if mode not in req.transport and mode != "walk"
+                   else "is not available for this trip (distance, metro line or season)")
+            r.errors.append(f"Travel by {mode} to {s.name} {why}. Allowed: {', '.join(req.transport)}.")
+            continue
+        if gap + TRANSFER_SLACK_MIN < opt["min"]:
+            infeasible = True
+            r.errors.append(
+                f"Only {gap} min from {p0.name} to {p1.name}, need ~{opt['min']} min by {mode} "
+                f"({t.distance_km} km)."
+            )
     r.checks["feasible"] = bool(it.stops) and not infeasible
 
     # 4. time window
@@ -162,8 +183,10 @@ def validate(it: Itinerary, req: TripRequest, corpus: dict[str, Place], weather:
     cost = 0
     for i, (s, p) in enumerate(zip(it.stops, places)):
         cost += p.cost_kzt if p else s.est_cost_kzt
-        if i > 0 and p and places[i - 1] and req.transport != "walk":
-            cost += geo.estimate(places[i - 1].coords, p.coords).recommended_cost_kzt
+        leg = legs[i]
+        if leg is not None:
+            mode, opt, t = leg
+            cost += opt["cost_kzt"] if opt else t.recommended_cost_kzt
     r.computed_cost_kzt = cost
     if req.budget_kzt is not None and cost > req.budget_kzt:
         r.errors.append(f"Estimated cost {cost} KZT is over the budget {req.budget_kzt} KZT.")

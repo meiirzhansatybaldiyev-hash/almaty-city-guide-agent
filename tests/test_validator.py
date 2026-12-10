@@ -107,3 +107,20 @@ def test_brand_names_are_not_stemmed():
     c["node/9"] = Place("node/9", "Coffeeroom", "cafe", 43.24, 76.95, None, U + "9")
     assert resolve(None, "Coffeedelia", c) is None
     assert resolve(None, "Coffeeroom (кофе с собой)", c).id == "node/9"
+
+
+def test_mode_not_allowed_by_user_is_an_error_and_cost_uses_the_mode():
+    from datetime import date
+
+    plan = good_plan()
+    plan.stops[2].travel_mode = "metro"  # Кафе Жибек → Кок-Тобе: no metro there
+    r = validate(plan, req(transport=["walk", "metro"]), corpus(), dry_weather(SATURDAY))
+    assert not r.checks["feasible"] and any("by metro" in e for e in r.errors)
+    plan.stops[2].travel_mode = "taxi"
+    r = validate(plan, req(transport=["walk", "bus"]), corpus(), dry_weather(SATURDAY))
+    assert any("not allowed by the user" in e for e in r.errors)
+
+
+def test_legacy_transport_values_still_work():
+    assert req(transport="any").transport == ["walk", "bus", "metro", "taxi"]
+    assert req(transport="walk").walk_only

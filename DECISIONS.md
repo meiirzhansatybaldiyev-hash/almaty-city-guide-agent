@@ -94,6 +94,47 @@ revision round) against ≈ $0.17 average for the planner alone — the critic i
 The first full critic eval stopped at case 1: the API balance ran out. `run_eval.py` now
 saves after every case and stops cleanly on API errors, so a rerun with `--add-to` continues.
 
+## 2026-12-10 — More travel modes: bus, metro, scooter, own car (Meyirzhan)
+The form now lets the user tick any of walk / bus / metro / scooter / own car / taxi (it was
+"walk + taxi" or "walk only"). Still a speed model, no routing engine — every time and price
+is an ESTIMATE (see geo.py for the numbers):
+- **metro**: the one real line, 11 stations in order, from the OSM route relation
+  (`scripts/fetch_metro.py` → `data/metro.json`). Offered only when both ends are ≤ 1.2 km from a
+  station: walk + wait + 2.5 min per station + walk.
+- **bus**: no open route data for Almaty, so 16 km/h + 8 min wait + 6 min walking to stops, one fare.
+  The tool output says "route not checked".
+- **scooter**: only April–October (rental scooters are off in winter) and ≤ 6 km.
+- **own car**: taxi speed + 5 min parking; fuel + parking as cost.
+- Recommended mode = walk if ≤ 1.5 km, else the lowest "minutes + cost/100" among allowed modes.
+The validator now checks each leg with the mode the plan says, and rejects a mode the user did not
+allow or that is not available (no metro there, scooter in December). The budget uses that mode's
+cost. Old `transport: "any" | "walk"` values still work ("any" = walk, bus, metro, taxi), so the
+eval cases did not change. `with_kids` stays in the model for old cases, but the form no longer
+has it: the "for kids" interest does that job.
+
+## 2026-12-10 — Cuisine synonyms in search_places
+A live Gemini run spent 10 of its 16 turns searching "казах", "plov", "чайхана"… and ran out of
+turns. Cause: in Almaty OSM data local food is mostly `cuisine=regional`, so those words matched
+1–2 places. `search_places` now expands a few food words (казах/kazakh/қазақ, плов/plov, бешбармак,
+узбек, чайхана, кофе, пицца) to cuisine tags. Not a rubric change: the validator is untouched.
+
+## 2026-12-10 — App: live progress, replace a stop, PWA (Meyirzhan)
+- `POST /api/plan/stream` sends one NDJSON line per tool call, so the page shows what the agent is
+  doing ("Смотрю погоду… Ищу места: museum…"). NDJSON over a plain POST instead of SSE: EventSource
+  cannot POST a body. The agent runs in a thread; `plan_day(on_event=...)` is the only hook.
+- "Replace this stop": the same planner with an `edit` block in the first message (the old plan,
+  which stop, the user's wish). Same tools, same validator — no second code path.
+- `lang` (ru / kk / en) goes to the planner and the critic; the UI is translated in `app.js`.
+- Sunset time added to `get_weather` (Open-Meteo `daily=sunset`, monthly table for far dates).
+- PWA: `manifest.webmanifest`, `sw.js` (app shell offline, API never cached), icons drawn by
+  `scripts/make_icons.py` in pure Python — no Pillow dependency for three PNGs.
+- Map: CARTO tiles now need an API key, so we use standard OSM tiles with a CSS filter for the calm
+  look (and inverted for the dark theme). Tiles are not cached by our service worker (OSM policy).
+- Public deployment guard: `GUIDE_ACCESS_CODE` (optional code) and `GUIDE_RATE_LIMIT` (plans per IP
+  per hour, default 20), so a shared link cannot spend the API key without limit.
+- Sharing: the plan is compressed into the URL hash (`#z=…`), no server storage, nothing personal
+  leaves the phone except what the user shares. Saved plans live in `localStorage` only.
+
 ## 2026-12-10 — Second baseline: the place list in the prompt
 The first baseline (model knowledge only) loses mostly on "grounded", which a skeptic could call
 unfair: it never saw our data. So we added `baseline_places`: one call, no tools, but all 969
