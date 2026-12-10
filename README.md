@@ -6,6 +6,10 @@ and returns a timeline with a map, a budget and a source link for every stop.
 A deterministic validator re-checks every plan; the agent gets one chance to fix what it finds.
 
 Final project, Narxoz University — course CSS4007, section CSS4007-ENG-5.
+
+**Live demo:** https://almaty-city-guide-agent.onrender.com — installable on a phone (PWA).
+Planning needs an access code (ask the team). The free server sleeps when idle: the first
+visit can take about a minute.
 See `PLAN.md` for the plan and `DECISIONS.md` for decisions.
 
 ## Team

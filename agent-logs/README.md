@@ -1,7 +1,7 @@
 # Agent logs
 
 Logs of the work with the coding agent (Claude Code, desktop app, model Claude Opus 5.5).
-It was one long session, split here into four parts by stage. Each file shows the user's
+It was one long session, split here into five parts by stage. Each file shows the user's
 messages, Claude's replies and every tool call (shell commands, file edits, browser steps)
 with shortened outputs.
 
@@ -11,9 +11,10 @@ with shortened outputs.
 | `02-real-runs-and-eval.md` | Zhaksybai Daulet + Claude Code | API key setup, first real plans, token-usage bug, fair name matching for the baseline, second baseline, full 12-case eval and report |
 | `03-reflection-and-logs.md` | Zhaksybai Daulet + Claude Code | REFLECTION draft, exporting these logs |
 | `04-critic-agent-and-gemini-eval.md` | Zhaksybai Daulet + Claude Code (commits of the critic from Satybaldiyev Meyirzhan's account, with his agreement) | Personal reflection, the second agent (critic), PR #1, the API balance running out, the Gemini adapter, the critic eval and the turn-limit mistake |
+| `05-app-transport-pwa-deploy.md` | Zhaksybai Daulet + Claude Code (commits and PR #2 from Satybaldiyev Meyirzhan's account, with his agreement) | Transport modes (bus, metro, scooter, car), the calm UI and the 9 interface ideas, PWA, the map and tile bugs, Gemini quota running out, PR #2, deploy to Render, rescoring the eval with the new validator |
 
 **Redaction.** Exported with a script that removes API keys, tokens, e-mail addresses, one-time
-codes, e-mail addresses of team members and local file paths (replaced with `<work>`, `~`, `[REDACTED]`). Hidden reasoning, system
+codes, generated secrets, e-mail addresses of team members and local file paths (replaced with `<work>`, `~`, `[REDACTED]`). Hidden reasoning, system
 messages and screenshots are left out. The Anthropic key was never sent in chat: it was typed by
 the user into the git-ignored `.env` file, and the log only shows a masked check (`<set, … chars>`).
 

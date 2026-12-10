@@ -41,6 +41,10 @@ Each case is described in `DECISIONS.md` ("Agent mistake").
 | In the critic eval the "planner + critic" mode was given **24 turns instead of 16** for the whole run, so it looked much better (98 % vs 81 %) for a reason that had nothing to do with the critic. | Reading the cases: the critic only reviews valid plans, yet the big differences were cases where the planner alone ran out of turns. | When you compare two systems, change one thing only. After the fix: 81 % vs 74 %, the difference is noise. |
 | The report first said the critic's revision for the kids case "did not pass the validator". In fact the planner ran out of turns before submitting it. | Checking the saved run before committing the report. | Every sentence in a report should be checked against the data, including the agent's own summaries. |
 | The log export filter looked only for keys starting with `AIza`; the old Gemini key starts with `AQ.`, so it got into `agent-logs/` and was pushed. | A check of the logs for the key before answering a question about revoking it. | Search for the actual secret, not for an assumed format. The key was already public in git history, so it must be revoked anyway. |
+| The map on a phone opened at the wrong zoom and then ignored every command. | Testing the mobile layout in the browser: a zoom animation started while the map was hidden never finished. | Test the phone layout for real, not just a narrow desktop window. |
+| The calm map tiles (CARTO) showed "API KEY REQUIRED". | A screenshot of the map. | Free services change their terms; check them before you rely on them. We switched to OSM tiles with a CSS filter. |
+| A live Gemini run spent 10 of 16 turns searching for "Kazakh food" and gave no plan. | Watching the new live progress list. | The data used `cuisine=regional`; search now maps food words to it. The live step list made the problem visible at once. |
+| Adding transport modes changed how the validator checks travel, so the baselines' feasible and budget scores moved (the agent stayed at 100 %). | Rescoring the saved results with `--rescore` (no API cost). | Re-run the eval after any change to the grader and write down what moved. |
 | Smaller ones: venv creation failed on Windows (path too long), PowerShell broke quotes and Cyrillic output, the first git push hung on login. | Errors in the terminal. | Environment problems take real time; the README now has a Windows note. |
 
 A pattern: the agent's code usually **ran**, and the tests passed. The mistakes were in *meaning*:
@@ -61,6 +65,9 @@ outputs.
 - **Keep a little money in reserve for the eval, or plan for a free fallback from the start.** The
   Anthropic balance ran out in the middle of the critic eval, and a top-up did not arrive in time.
   Because the eval saves after every case, nothing paid for was lost.
+- **Free API tiers are fine for development, not for a demo.** On the free Gemini tier the daily
+  limit ran out on two models in one evening of testing, so the live site could not be checked
+  end to end the same day. For a public demo we added an access code and a rate limit.
 
 ## What we think of the tools (paid vs free, limits, quality)
 

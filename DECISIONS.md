@@ -112,6 +112,11 @@ cost. Old `transport: "any" | "walk"` values still work ("any" = walk, bus, metr
 eval cases did not change. `with_kids` stays in the model for old cases, but the form no longer
 has it: the "for kids" interest does that job.
 
+Rubric effect (rescored the saved results, no API calls): the agent stays at 100 %; the baselines'
+"feasible" drops a little and "budget" rises, because a long leg they call "walk" is now checked as a
+walk (too slow, but free) instead of as a taxi. Overall: baseline 74 % (same), baseline_places
+88 → 89 %. Numbers in eval/REPORT.md.
+
 ## 2026-12-10 — Cuisine synonyms in search_places
 A live Gemini run spent 10 of its 16 turns searching "казах", "plov", "чайхана"… and ran out of
 turns. Cause: in Almaty OSM data local food is mostly `cuisine=regional`, so those words matched

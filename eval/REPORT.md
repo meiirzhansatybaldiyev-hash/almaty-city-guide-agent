@@ -31,6 +31,13 @@ All three return the same JSON itinerary and are checked by the same determinist
 | enough_stops (≥ 3) | 100% | 100% | 100% |
 | **overall** | **100%** | **74%** | **88%** |
 
+**Re-checked on 2026-12-10 with the new validator** (more transport modes, see DECISIONS), same saved
+plans, no new API calls (`--rescore`): agent unchanged at 100 % on every criterion; baseline 74 %
+(feasible 58 → 50 %, budget 67 → 75 %); baseline_places 89 % (feasible 33 → 25 %, budget 75 → 92 %).
+Why: each leg is now checked with the mode the plan says. Baselines often wrote "walk" for a long
+leg: that is now too slow (feasible fails) but costs 0 ₸ (budget passes). Before, every long leg
+was checked as a taxi. The Gemini critic numbers below did not change (81 % / 74 %).
+
 | system | avg time per plan | est. cost per plan | 
 |---|---|---|
 | agent | 50 s | ≈ $0.17 |
