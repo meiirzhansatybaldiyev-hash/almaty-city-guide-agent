@@ -13,14 +13,19 @@ Almost all of the code was written by Claude Code and checked by us:
   tools, a FastAPI page with a map, and a CLI.
 - **Data.** It wrote `scripts/fetch_places.py` (OpenStreetMap via Overpass, 969 places), an
   opening-hours parser and the weather client (Open-Meteo, with climate averages for far dates).
-- **Checking and measuring.** It wrote the deterministic validator (9 criteria), 38 offline tests
+- **Checking and measuring.** It wrote the deterministic validator (9 criteria), 51 offline tests
   with a fake LLM client, and the eval: 12 cases, the agent against two single-call baselines,
   with token cost per plan.
 - **Setup and docs.** It installed git, GitHub CLI and Python, and wrote the first drafts of README,
   PLAN, AGENTS.md and the entries in DECISIONS.md.
+- **The second agent.** It wrote the critic (`guide/critic.py`), a reviewer agent with read-only tools
+  that sends the plan back for one revision, plus a blind pairwise judge for the eval. The critic
+  went in through a pull request from Meyirzhan's account, with his agreement.
+- **Switching providers.** When the Anthropic balance ran out, it wrote a small adapter
+  (`guide/gemini_client.py`) so the same agents run on a free Gemini key without rewriting them.
 
 What we kept for ourselves: the choice of the idea, signing in to GitHub and paying for the API key,
-and every decision that affects how the project is graded. Rubric changes had to be written in
+which provider to use, and every decision that affects how the project is graded. Rubric changes had to be written in
 DECISIONS with the reason (rule 6 in AGENTS.md).
 
 ## Where the agent failed and how we noticed
@@ -33,6 +38,9 @@ Each case is described in `DECISIONS.md` ("Agent mistake").
 | Token usage showed `input_tokens: 16` for 7 model calls, which made the cost look ~1000× too low. | The number was impossible for a request that sends 5 tool schemas. | Sanity-check the numbers you report; with prompt caching most tokens sit in the cache fields. |
 | Name matching for the baseline was made **too generous** ("Арбат" matched a restaurant called "Лагман на Арбате"). | We printed every name → place match instead of looking only at the final score. | After changing a matcher, read its matches one by one. |
 | The validator said the agent missed "history" although it visited the Ascension Cathedral (OSM tags it two ways). | We read the failed case in the full eval. | A failure in an eval can be a bug in the grader, not in the model. |
+| In the critic eval the "planner + critic" mode was given **24 turns instead of 16** for the whole run, so it looked much better (98 % vs 81 %) for a reason that had nothing to do with the critic. | Reading the cases: the critic only reviews valid plans, yet the big differences were cases where the planner alone ran out of turns. | When you compare two systems, change one thing only. After the fix: 81 % vs 74 %, the difference is noise. |
+| The report first said the critic's revision for the kids case "did not pass the validator". In fact the planner ran out of turns before submitting it. | Checking the saved run before committing the report. | Every sentence in a report should be checked against the data, including the agent's own summaries. |
+| The log export filter looked only for keys starting with `AIza`; the old Gemini key starts with `AQ.`, so it got into `agent-logs/` and was pushed. | A check of the logs for the key before answering a question about revoking it. | Search for the actual secret, not for an assumed format. The key was already public in git history, so it must be revoked anyway. |
 | Smaller ones: venv creation failed on Windows (path too long), PowerShell broke quotes and Cyrillic output, the first git push hung on login. | Errors in the terminal. | Environment problems take real time; the README now has a Windows note. |
 
 A pattern: the agent's code usually **ran**, and the tests passed. The mistakes were in *meaning*:
@@ -50,6 +58,9 @@ outputs.
   that grades it, so its 100 % partly means "passes our checks" (see `eval/REPORT.md`). A held-out
   check, or a short human rating of the plans, would be more convincing.
 - Ask the agent to print samples of what it changed (matches, data rows), not only summaries.
+- **Keep a little money in reserve for the eval, or plan for a free fallback from the start.** The
+  Anthropic balance ran out in the middle of the critic eval, and a top-up did not arrive in time.
+  Because the eval saves after every case, nothing paid for was lost.
 
 ## What we think of the tools (paid vs free, limits, quality)
 
@@ -63,6 +74,14 @@ outputs.
 - **Free data sources** (OpenStreetMap, Open-Meteo) were enough, with limits. Overpass often answered
   502/504, so we needed retries and mirror servers. OSM has no ticket prices (ours are estimates),
   and many places have no opening hours.
+- **Gemini free tier (critic eval).** It was enough to run all 12 cases, but with real limits: one
+  model allowed only 20 requests per day, another was overloaded (HTTP 503), and the small
+  Flash-Lite model sometimes did not finish a plan in 16 turns. Results on it are weaker and are not
+  comparable with the Claude results. Writing an adapter was faster than rewriting the agents,
+  because the agents only depend on the shape of the API calls.
+- **The critic itself** finds problems a rule check can't: two lunches in a row, a sunset view after
+  sunset, a day that ends at 15:45 when the user asked until 20:00. But it changed only 1 of 8
+  reviewed plans on Gemini and makes a plan ~60 % slower, so it is an option, not the default.
 - **Gemini (first prototype)** was quick to start in a notebook. But without tools it could only
   make up a plan, and that is exactly what our "knowledge" baseline measures (74 % vs 100 %).
 
