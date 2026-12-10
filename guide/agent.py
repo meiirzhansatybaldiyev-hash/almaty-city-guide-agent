@@ -8,7 +8,7 @@ from __future__ import annotations
 import json
 import os
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Callable
 
 from pydantic import ValidationError
 
@@ -32,17 +32,19 @@ MAX_FIXES = 1
 SYSTEM_PROMPT = """You are an Almaty (Kazakhstan) city guide that plans ONE realistic day for a visitor.
 
 How to work:
-1. Call get_weather for the trip date first.
+1. Call get_weather for the trip date first (it includes the sunset time: put viewpoints before
+   sunset, or say in "why" that it is an evening view of the city lights).
 2. Use search_places to find candidates that match the user's interests. Only places returned
    by search_places may appear in the plan; never invent places, ids or links.
 3. Pick 3-6 stops, including a meal. Order them to keep travel short (use travel between
    consecutive stops) and check_open for every stop with the exact arrive/leave times.
-4. Respect the user's time window, budget (stop costs + taxi costs, all in KZT), transport
-   preference and weather: if rain probability is above 50% at a time, use an indoor place then.
+4. Respect the user's time window, budget (stop costs + travel costs, all in KZT), allowed
+   transport modes (constraints.transport; use only modes the travel tool lists) and weather: if rain probability is above 50% at a time, use an indoor place then.
 5. Call submit_itinerary exactly once with the final plan. For each stop copy place_id and
    source_url from search_places, set travel_mode/travel_min/travel_cost_kzt from the travel
-   tool (first stop: travel from 'start'), and est_cost_kzt from the place's est_cost_kzt.
-   Write title, summary, why and tips in the user's language. Costs are estimates: say so in tips.
+   tool for the mode you choose (first stop: travel from 'start'; prefer the recommended mode
+   unless the user's words say otherwise), and est_cost_kzt from the place's est_cost_kzt.
+   Write title, summary, why and tips in constraints.lang (ru = Russian, kk = Kazakh, en = English). Costs are estimates: say so in tips.
 If the tool result says the validator found problems, fix exactly those problems and submit again."""
 
 
@@ -97,6 +99,22 @@ def user_message(req: TripRequest) -> str:
     )
 
 
+def edit_message(edit: dict | None) -> str:
+    if not edit:
+        return ""
+    it = edit["itinerary"]
+    it = it.model_dump() if hasattr(it, "model_dump") else it
+    n = int(edit["stop_index"])
+    name = it["stops"][n - 1]["name"] if 0 < n <= len(it["stops"]) else "?"
+    wish = (edit.get("wish") or "").strip() or "something different"
+    return (
+        f"\n\nThis is an EDIT of an existing plan:\n{json.dumps(it, ensure_ascii=False)}\n"
+        f"Replace stop {n} ({name}). The user's wish for the new stop: {wish}.\n"
+        "Keep the other stops and their order if you can; adjust times and travel so everything "
+        "still fits. Use the tools for the new stop and changed legs, then submit the full plan."
+    )
+
+
 def _create(client: Any, model: str, messages: list, effort: str) -> Any:
     kwargs: dict[str, Any] = dict(
         model=model,
@@ -120,15 +138,22 @@ def plan_day(
     weather_fn=get_weather,
     model: str | None = None,
     critic: bool = False,
+    on_event: Callable[[dict], None] | None = None,
+    edit: dict | None = None,
 ) -> AgentResult:
+    """Plan a day. `on_event` gets every tool call as it happens (for live progress in the UI).
+    `edit` = {"itinerary": Itinerary, "stop_index": 1-based, "wish": str} asks the planner to
+    replace one stop of an existing plan instead of starting from scratch."""
+    emit = on_event or (lambda e: None)
     model = model or os.getenv("GUIDE_MODEL", DEFAULT_MODEL)
     client = client or make_client(model)
     corpus = corpus or default_corpus()
     effort = os.getenv("GUIDE_EFFORT", "medium")
     start = (req.start_lat, req.start_lon) if req.start_lat and req.start_lon else geo.CITY_CENTRE
-    ctx = ToolContext(corpus=corpus, trip_date=req.date, start=start, weather_fn=weather_fn)
+    ctx = ToolContext(corpus=corpus, trip_date=req.date, start=start, weather_fn=weather_fn,
+                      modes=list(req.transport))
     result = AgentResult(itinerary=None, report=None)
-    messages: list[dict] = [{"role": "user", "content": user_message(req)}]
+    messages: list[dict] = [{"role": "user", "content": user_message(req) + edit_message(edit)}]
     fixes = 0
     nudged = False
     reviewed = False
@@ -167,14 +192,20 @@ def plan_day(
         done = False
         for tu in tool_uses:
             args = tu.input if isinstance(tu.input, dict) else json.loads(tu.input)
+            # announce the call before running it, so the UI shows what the agent is doing now
+            emit({"agent": "planner", "tool": tu.name,
+                  "input": {} if tu.name == "submit_itinerary" else args})
             if tu.name == "submit_itinerary":
                 content, is_error, done = _handle_submit(args, req, ctx, result, fixes)
                 if is_error:
                     fixes += 1
+                    emit({"stage": "fix", "errors": result.report.errors if result.report else []})
                 if done and critic and not reviewed and not result.report.errors:
                     reviewed = True
-                    feedback = _run_critic(req, ctx, client, result)
+                    emit({"stage": "critic"})
+                    feedback = _run_critic(req, ctx, client, result, emit)
                     if feedback:
+                        emit({"stage": "revise", "review": result.review})
                         best = (result.itinerary, result.report)
                         content, done, fixes = feedback, False, 0
                         # same budget as without the critic until the review, then a few more
@@ -201,10 +232,11 @@ def plan_day(
     return result
 
 
-def _run_critic(req: TripRequest, ctx: ToolContext, client: Any, result: AgentResult) -> str | None:
+def _run_critic(req: TripRequest, ctx: ToolContext, client: Any, result: AgentResult,
+                emit: Callable[[dict], None] = lambda e: None) -> str | None:
     """Run the critic on the accepted plan. Returns feedback for the planner, or None if approved."""
     cr = critic_mod.review_plan(req, result.itinerary, client, ctx,
-                                validator_report=result.report.to_dict())
+                                validator_report=result.report.to_dict(), on_event=emit)
     result.review, result.critic_trace, result.critic_usage = cr.review, cr.trace, cr.usage
     for k in USAGE_FIELDS:
         result.usage[k] += cr.usage.get(k, 0)
