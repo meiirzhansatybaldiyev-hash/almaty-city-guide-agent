@@ -60,11 +60,25 @@ uvicorn guide.app:app --reload
 
 Open http://127.0.0.1:8000.
 
+What the page can do: quick-start presets, transport choice (walk, bus, metro, scooter, own car,
+taxi), "I'm here now" start point, live list of the agent's steps, weather / sunset chips,
+numbered map with a colour per transport mode, 2GIS / route / taxi links per stop, "replace this
+stop", saved plans, share link (also to Telegram), dark theme, RU / KZ / EN.
+
+**Install on a phone (PWA).** Open the site over HTTPS (or `localhost`) in Chrome (Android) →
+menu → "Add to home screen" / "Install app"; on iPhone Safari → Share → "Add to Home Screen".
+It opens full-screen with its own icon; saved plans and shared links work offline.
+
+**Public deployment.** Set `GUIDE_ACCESS_CODE` (users must type it) and `GUIDE_RATE_LIMIT`
+(plans per IP per hour, default 20) so a public link cannot spend your API key without limit.
+Any host that runs `uvicorn guide.app:app --host 0.0.0.0 --port $PORT` works.
+
 Command line:
 
 ```
 python -m guide "Музеи и казахская кухня, бюджет небольшой" --budget 15000 --interests museums,food
 python -m guide "Один день, горы и вкусная еда" --budget 30000 --interests mountains,food --critic
+python -m guide "Музеи без такси" --transport walk,bus,metro --lang en
 ```
 
 ## Tests (offline, no API key needed)
