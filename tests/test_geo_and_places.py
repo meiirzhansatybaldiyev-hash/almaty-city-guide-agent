@@ -12,8 +12,34 @@ def test_short_hop_is_walk_long_is_taxi():
     c = corpus()
     short = geo.estimate(c["node/1"].coords, c["node/2"].coords)
     assert short.recommended_mode == "walk" and short.recommended_cost_kzt == 0
-    long = geo.estimate(c["node/1"].coords, c["node/5"].coords)
+    long = geo.estimate(c["node/1"].coords, c["node/5"].coords, allowed=["walk", "taxi"])
     assert long.recommended_mode == "taxi" and long.taxi_cost_kzt > geo.TAXI_BASE_KZT
+
+
+def test_modes_respect_the_users_choice_and_the_season():
+    from datetime import date
+
+    centre, medeu = geo.CITY_CENTRE, (43.1573, 77.0590)
+    t = geo.estimate(centre, medeu, allowed=["walk", "bus"], day=date(2026, 12, 12))
+    assert set(t.options) == {"walk", "bus"} and t.recommended_mode == "bus"
+    assert t.options["bus"]["cost_kzt"] == geo.BUS_FARE_KZT
+    # scooters: offered for a short ride in summer, never in December
+    near = (43.2500, 76.9450)
+    assert "scooter" in geo.estimate(centre, near, ["scooter"], date(2026, 6, 1)).options
+    assert "scooter" not in geo.estimate(centre, near, ["scooter"], date(2026, 12, 12)).options
+    # own car: fuel + parking, cheaper than a taxi
+    car = geo.estimate(centre, medeu, ["car"]).options["car"]
+    assert car["cost_kzt"] < geo.estimate(centre, medeu, ["taxi"]).options["taxi"]["cost_kzt"]
+
+
+def test_metro_uses_the_real_line_and_only_near_stations():
+    st = geo.metro_stations()
+    assert len(st) == 11 and st[0]["name"] == "Райымбек батыра" and st[-1]["name"] == "Бауржан Момышулы"
+    a, b = (st[0]["lat"] + 0.002, st[0]["lon"]), (st[-1]["lat"], st[-1]["lon"] + 0.002)
+    m = geo.metro_option(a, b)
+    assert m and "10 stations" in m["note"] and m["cost_kzt"] == geo.METRO_FARE_KZT
+    # Medeu is far from any station: no metro option
+    assert geo.metro_option(geo.CITY_CENTRE, (43.1573, 77.0590)) is None
 
 
 def test_search_filters_and_ranks_known_hours_first():

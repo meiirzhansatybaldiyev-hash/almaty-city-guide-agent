@@ -42,7 +42,7 @@ TOOLS: list[dict] = [
             "type": "object",
             "properties": {
                 "categories": {"type": "array", "items": {"type": "string", "enum": CATEGORIES}},
-                "keywords": {"type": "string", "description": "Words to match in the name, e.g. 'Медеу' or 'plov'. Empty for any."},
+                "keywords": {"type": "string", "description": "Words to match in the name or cuisine, e.g. 'Медеу', 'plov' or 'kazakh' (local food is tagged 'regional'). One or two words; empty for any."},
                 "near_place_id": {"type": "string", "description": "Rank by distance from this place id. Empty for city centre / user start."},
                 "radius_km": {"type": "number", "description": "Max distance from the reference point. 0 for no limit."},
                 "indoor_only": {"type": "boolean"},
@@ -70,9 +70,10 @@ TOOLS: list[dict] = [
     {
         "name": "travel",
         "description": (
-            "Distance and travel time between two places (or from the user's start point when "
-            "from_place_id is 'start'): walking minutes, taxi minutes, estimated taxi cost in KZT "
-            "and the recommended mode."
+            "Distance and travel options between two places (or from the user's start point when "
+            "from_place_id is 'start'). `options` has minutes and estimated cost in KZT for every "
+            "mode the user allows and that is available (metro only near the line, scooters only "
+            "in season), plus the recommended mode. Walking is always listed."
         ),
         "input_schema": {
             "type": "object",
@@ -105,7 +106,8 @@ TOOLS: list[dict] = [
                             "name": {"type": "string"},
                             "arrive": {"type": "string"},
                             "leave": {"type": "string"},
-                            "travel_mode": {"type": "string", "enum": ["start", "walk", "taxi"]},
+                            "travel_mode": {"type": "string",
+                                            "enum": ["start", "walk", "bus", "metro", "scooter", "car", "taxi"]},
                             "travel_min": {"type": "integer"},
                             "travel_cost_kzt": {"type": "integer"},
                             "est_cost_kzt": {"type": "integer"},
@@ -135,6 +137,7 @@ class ToolContext:
     weather_fn: Callable[[date], dict] | None = None
     weather: dict | None = None
     seen_ids: set[str] = field(default_factory=set)
+    modes: list[str] = field(default_factory=lambda: list(geo.MODES))  # allowed travel modes
 
     def point(self, place_id: str) -> tuple[float, float]:
         if not place_id or place_id == "start":
@@ -181,7 +184,8 @@ def run_tool(name: str, args: dict, ctx: ToolContext) -> str:
         return json.dumps({"place": p.name, "open": ok, "detail": why}, ensure_ascii=False)
 
     if name == "travel":
-        t = geo.estimate(ctx.point(args["from_place_id"]), ctx.point(args["to_place_id"]))
+        t = geo.estimate(ctx.point(args["from_place_id"]), ctx.point(args["to_place_id"]),
+                         ctx.modes, ctx.trip_date)
         return json.dumps(t.to_dict())
 
     raise KeyError(f"Unknown tool {name!r}")

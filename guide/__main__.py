@@ -22,6 +22,8 @@ def main() -> int:
     ap.add_argument("--budget", type=int)
     ap.add_argument("--interests", default="")
     ap.add_argument("--walk", action="store_true", help="walking only")
+    ap.add_argument("--transport", help="comma list of walk,bus,metro,scooter,car,taxi")
+    ap.add_argument("--lang", default="ru", choices=["ru", "kk", "en"])
     ap.add_argument("--kids", action="store_true")
     ap.add_argument("--critic", action="store_true", help="second agent reviews the plan, planner may revise")
     ap.add_argument("--json", action="store_true", help="print the full result as JSON")
@@ -34,7 +36,8 @@ def main() -> int:
         end_time=time.fromisoformat(a.end),
         budget_kzt=a.budget,
         interests=[i for i in a.interests.split(",") if i],
-        transport="walk" if a.walk else "any",
+        transport="walk" if a.walk else (a.transport.split(",") if a.transport else "any"),
+        lang=a.lang,
         with_kids=a.kids,
     )
     res = plan_day(req, critic=a.critic)
