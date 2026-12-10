@@ -54,3 +54,10 @@ def test_real_corpus_loads_and_is_enriched():
     c = places.default_corpus()
     assert len(c) > 50
     assert all(p.source_url.startswith("https://www.openstreetmap.org/") for p in c.values())
+
+
+def test_kazakh_food_search_finds_regional_cuisine():
+    c = places.default_corpus()
+    found = places.search(c, categories=["restaurant", "cafe"], keywords="казахская кухня плов", limit=15)
+    assert len(found) >= 10
+    assert places.expand_keywords("плов")[:3] == ["плов", "regional", "uzbek"]
