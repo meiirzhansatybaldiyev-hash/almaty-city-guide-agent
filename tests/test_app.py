@@ -11,7 +11,7 @@ def test_index_served():
 
 
 def test_missing_key_gives_clear_503(monkeypatch):
-    def no_key(req):
+    def no_key(req, **kw):
         raise TypeError('"Could not resolve authentication method. Expected one of api_key..."')
 
     monkeypatch.setattr(app_mod, "plan_day", no_key)
@@ -20,6 +20,18 @@ def test_missing_key_gives_clear_503(monkeypatch):
 
 
 def test_agent_failure_gives_502(monkeypatch):
-    monkeypatch.setattr(app_mod, "plan_day", lambda req: AgentResult(None, None, error="No plan"))
+    monkeypatch.setattr(app_mod, "plan_day", lambda req, **kw: AgentResult(None, None, error="No plan"))
     r = TestClient(app_mod.app).post("/api/plan", json={"text": "x", "date": "2026-12-19"})
     assert r.status_code == 502 and r.json()["detail"] == "No plan"
+
+
+def test_critic_flag_reaches_the_agent(monkeypatch):
+    seen = {}
+
+    def fake(req, critic=False):
+        seen["critic"] = critic
+        return AgentResult(None, None, error="stop")
+
+    monkeypatch.setattr(app_mod, "plan_day", fake)
+    TestClient(app_mod.app).post("/api/plan?critic=true", json={"text": "x", "date": "2026-12-19"})
+    assert seen["critic"] is True

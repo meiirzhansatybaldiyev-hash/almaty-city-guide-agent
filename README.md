@@ -24,6 +24,9 @@ The first prototype (Gemini, places hard-coded in the prompt) is kept in
 - Input: free-text request (RU / EN) + date, time window, budget (KZT), interests, walking-only, with kids.
 - The agent (Claude, tool use) calls `get_weather`, `search_places`, `check_open`, `travel`,
   then `submit_itinerary`.
+- Optional second agent, the **critic** (`--critic` / "Второе мнение" checkbox): reviews the plan
+  like a local guide (meal times, variety, pace, fit to the request) with read-only tools; the
+  planner revises once if the critic finds a major issue.
 - Output: ordered stops with arrive/leave time, travel mode/time, estimated cost, reason and source;
   total cost; weather note; warnings from the validator; the list of tool calls.
 
@@ -61,6 +64,7 @@ Command line:
 
 ```
 python -m guide "Музеи и казахская кухня, бюджет небольшой" --budget 15000 --interests museums,food
+python -m guide "Один день, горы и вкусная еда" --budget 30000 --interests mountains,food --critic
 ```
 
 ## Tests (offline, no API key needed)
@@ -73,13 +77,15 @@ python -m pytest -q
 
 ```
 python eval/run_eval.py --limit 3      # quick run
-python eval/run_eval.py                # all 12 cases, agent vs. no-tools baseline
+python eval/run_eval.py                # all 12 cases: agent, agent + critic, two no-tools baselines
+python eval/judge.py eval/results/<file>.json agent agent_critic   # blind pairwise quality judge
 ```
 
 Each plan is scored by `guide/validator.py` on 9 criteria (grounded, open, feasible, time window,
-budget, weather, interests, sourced, enough stops). The baseline is the same model in a single call
-without tools. Results go to `eval/results/` and a table is printed. Latest results: see
-`eval/REPORT.md` (to be written after the first full run).
+budget, weather, interests, sourced, enough stops). The baselines are the same model in a single
+call without tools (with and without our place list). Quality that code cannot check is compared
+by a blind pairwise judge. Results go to `eval/results/` and a table is printed.
+Latest results: [`eval/REPORT.md`](eval/REPORT.md).
 
 Cost note: one agent plan is ~6–12 model calls. Set `GUIDE_MODEL=claude-haiku-5-5` in `.env` for
 cheap development runs.
@@ -100,6 +106,7 @@ anthropic, FastAPI, Uvicorn, Pydantic, httpx, python-dotenv, pytest; Leaflet for
 | Path | What |
 |---|---|
 | `guide/agent.py` | Agent loop (Claude tool use) + self-correction |
+| `guide/critic.py` | Second agent: critic that reviews the plan (read-only tools) |
 | `guide/tools.py` | Tool schemas and their implementation |
 | `guide/validator.py` | 9 rubric checks, shared by app and eval |
 | `guide/baseline.py` | No-tools baseline |

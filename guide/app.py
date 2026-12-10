@@ -25,11 +25,12 @@ def index() -> FileResponse:
 
 
 @app.post("/api/plan")
-def api_plan(req: TripRequest) -> dict:
+def api_plan(req: TripRequest, critic: bool = False) -> dict:
+    """POST /api/plan?critic=true runs the second (critic) agent after the planner."""
     import anthropic
 
     try:
-        res = plan_day(req)
+        res = plan_day(req, critic=critic)
     except anthropic.AuthenticationError:
         raise HTTPException(503, "ANTHROPIC_API_KEY is invalid. Check your .env file.")
     except TypeError as exc:  # the SDK raises TypeError when no credentials are configured

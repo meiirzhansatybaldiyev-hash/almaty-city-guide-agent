@@ -52,7 +52,7 @@ def to_request(case: dict, today: date) -> TripRequest:
     )
 
 
-SYSTEMS = ("agent", "baseline", "baseline_places")
+SYSTEMS = ("agent", "agent_critic", "baseline", "baseline_places")
 BASELINE_MODES = {"baseline": "knowledge", "baseline_places": "places"}
 
 
@@ -91,20 +91,29 @@ def main() -> int:
             weather_cache[d] = get_weather(d)
         return weather_cache[d]
 
+    out_dir = ROOT / "eval" / "results"
+    out_dir.mkdir(exist_ok=True)
+    out = out_dir / f"{datetime.now():%Y%m%d-%H%M%S}.json"
+    import anthropic
+
     for row in rows:
         req = to_request(by_id[row["id"]], date.today())
         req.date = date.fromisoformat(row["date"])
         if row.get("weather"):
             weather_cache.setdefault(req.date, row["weather"])
         print(f"[{row['id']}] {req.date} …", file=sys.stderr)
-        for system in systems:
-            row[system] = run_system(system, req, corpus, weather)
+        try:
+            for system in systems:
+                row[system] = run_system(system, req, corpus, weather)
+        except anthropic.APIStatusError as exc:
+            # e.g. no credit left: keep what is done; rerun the rest later with --add-to <this file>
+            print(f"   stopped: {exc.status_code} {exc.message}", file=sys.stderr)
+            break
         row["weather"] = weather(req.date)  # saved so --rescore checks against the same weather
         print("   " + ", ".join(f"{s} {score_of(row, s)}" for s in SYSTEMS if s in row), file=sys.stderr)
+        # save after every case, so a crash or an empty balance doesn't lose paid-for results
+        out.write_text(json.dumps(rows, ensure_ascii=False, indent=1), encoding="utf-8")
 
-    out_dir = ROOT / "eval" / "results"
-    out_dir.mkdir(exist_ok=True)
-    out = out_dir / f"{datetime.now():%Y%m%d-%H%M%S}.json"
     out.write_text(json.dumps(rows, ensure_ascii=False, indent=1), encoding="utf-8")
     print(summary(rows))
     print(cost_lines(rows, os.getenv("GUIDE_MODEL", DEFAULT_MODEL)))
@@ -114,14 +123,19 @@ def main() -> int:
 
 def run_system(system: str, req: TripRequest, corpus, weather) -> dict:
     t0 = clock.time()
-    if system == "agent":
-        res = plan_day(req, corpus=corpus, weather_fn=weather)
-        return {
+    if system in ("agent", "agent_critic"):
+        res = plan_day(req, corpus=corpus, weather_fn=weather, critic=system == "agent_critic")
+        out = {
             "report": res.report.to_dict() if res.report else None,
-            "error": res.error, "turns": res.turns, "tool_calls": len(res.trace),
+            "error": res.error, "turns": res.turns,
+            "tool_calls": len(res.trace) + len(res.critic_trace),
             "usage": res.usage, "seconds": round(clock.time() - t0, 1),
             "itinerary": res.itinerary.model_dump() if res.itinerary else None,
         }
+        if system == "agent_critic":
+            out.update(review=res.review, revised=res.revised, critic_usage=res.critic_usage,
+                       first_itinerary=res.first_itinerary.model_dump() if res.first_itinerary else None)
+        return out
     usage: dict = {}
     it = plan_day_baseline(req, usage=usage, mode=BASELINE_MODES[system], corpus=corpus)
     rep = validator.validate(it, req, corpus, weather(req.date)) if it else None
@@ -184,7 +198,7 @@ def cost_lines(rows: list[dict], model: str) -> str:
         line = f"{s}: avg {sum(secs) / len(secs):.0f} s per plan"
         if costs:
             line += f", ≈ ${sum(costs) / len(costs):.3f} per plan, ≈ ${sum(costs):.2f} total"
-        if s == "agent":
+        if s.startswith("agent"):
             calls = [x.get("tool_calls", 0) for x in runs]
             line += f", avg {sum(calls) / len(calls):.1f} tool calls"
         out.append(line)

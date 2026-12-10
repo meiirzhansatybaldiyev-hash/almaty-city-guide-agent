@@ -52,6 +52,26 @@ Result: 969 places, all 11 landmarks present. Also: curated price overrides are 
 category, so the cafe called "Медеу" no longer gets the ice rink's price.
 Also added retries and mirror servers because Overpass often answers 502/504.
 
+## 2026-12-10 — Second agent: a critic that reviews quality (Satybaldiyev Meyirzhan)
+The validator only checks hard rules, and the planner already passes them in every eval case, so
+the score can no longer show improvements. What it cannot see is quality: in a real run the planner
+put lunch at the Green Bazaar and then another lunch 15 minutes later, and sent the user up
+Kok-Tobe after sunset (≈ 16:50 in December).
+Decision: a second agent, `guide/critic.py`. It gets the plan, the request and the validator
+report, uses read-only tools (`get_weather`, `search_places`, `check_open`, `travel`, no
+submit_itinerary) and ends with `submit_review` (approve/revise, score 1–10, issues with
+suggestions). The planner revises once when there is a major issue. Safety rule: the revision is
+kept only if the validator score does not drop; otherwise the first plan stays.
+Why not a "multi-agent framework": two manual loops (~120 lines) are easy to test with the fake
+client and to explain. Why read-only tools: the critic must not change the plan itself — one
+agent writes, the other reviews, as in a code review.
+Measuring it: the rubric can't, so `eval/judge.py` is a blind pairwise judge (a different model,
+Sonnet, so the planner model does not judge its own work; both orders; a win counts only if
+it holds in both). Cost: the first real run cost ≈ $0.31 (critic ≈ $0.07 + the planner's
+revision round) against ≈ $0.17 average for the planner alone — the critic is opt-in.
+The first full critic eval stopped at case 1: the API balance ran out. `run_eval.py` now
+saves after every case and stops cleanly on API errors, so a rerun with `--add-to` continues.
+
 ## 2026-12-10 — Second baseline: the place list in the prompt
 The first baseline (model knowledge only) loses mostly on "grounded", which a skeptic could call
 unfair: it never saw our data. So we added `baseline_places`: one call, no tools, but all 969

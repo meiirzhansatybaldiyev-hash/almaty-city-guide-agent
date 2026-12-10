@@ -1,4 +1,7 @@
-"""The planning agent: a manual Claude tool-use loop with a validator self-correction step."""
+"""The planning agent: a manual Claude tool-use loop with a validator self-correction step.
+
+With critic=True a second agent (guide/critic.py) reviews the accepted plan and the planner
+may revise it once. The revision is kept only if the validator score does not drop."""
 
 from __future__ import annotations
 
@@ -9,6 +12,7 @@ from typing import Any
 
 from pydantic import ValidationError
 
+from . import critic as critic_mod
 from . import geo, validator
 from .models import Itinerary, TripRequest
 from .places import Place, default_corpus
@@ -19,6 +23,7 @@ DEFAULT_MODEL = "claude-opus-5-5"
 # models that accept server-side refusal fallbacks (beta)
 FALLBACK_MODELS = {"claude-opus-5-5", "claude-fable-5-2", "claude-fable-5-1", "claude-opus-5", "claude-sonnet-5-5"}
 MAX_TURNS = 16
+MAX_TURNS_WITH_CRITIC = 24
 # input_tokens counts only uncached input; cached prefix tokens are reported separately
 USAGE_FIELDS = ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens", "output_tokens")
 MAX_FIXES = 1
@@ -49,6 +54,11 @@ class AgentResult:
     error: str | None = None
     turns: int = 0
     usage: dict = field(default_factory=lambda: dict.fromkeys(USAGE_FIELDS, 0))
+    review: dict | None = None  # the critic's review, if the critic ran
+    critic_trace: list[dict] = field(default_factory=list)
+    critic_usage: dict | None = None
+    revised: bool = False  # the planner changed the plan after the review and we kept it
+    first_itinerary: Itinerary | None = None  # the plan before the critic's review
 
     def to_dict(self) -> dict:
         return {
@@ -59,6 +69,11 @@ class AgentResult:
             "error": self.error,
             "turns": self.turns,
             "usage": self.usage,
+            "review": self.review,
+            "critic_trace": self.critic_trace,
+            "critic_usage": self.critic_usage,
+            "revised": self.revised,
+            "first_itinerary": self.first_itinerary.model_dump() if self.first_itinerary else None,
         }
 
 
@@ -99,6 +114,7 @@ def plan_day(
     corpus: dict[str, Place] | None = None,
     weather_fn=get_weather,
     model: str | None = None,
+    critic: bool = False,
 ) -> AgentResult:
     client = client or make_client()
     corpus = corpus or default_corpus()
@@ -110,8 +126,11 @@ def plan_day(
     messages: list[dict] = [{"role": "user", "content": user_message(req)}]
     fixes = 0
     nudged = False
+    reviewed = False
+    best: tuple[Itinerary, validator.Report] | None = None  # plan before the critic's review
+    max_turns = MAX_TURNS_WITH_CRITIC if critic else MAX_TURNS
 
-    for turn in range(1, MAX_TURNS + 1):
+    for turn in range(1, max_turns + 1):
         result.turns = turn
         resp = _create(client, model, messages, effort)
         usage = getattr(resp, "usage", None)
@@ -145,6 +164,12 @@ def plan_day(
                 content, is_error, done = _handle_submit(args, req, ctx, result, fixes)
                 if is_error:
                     fixes += 1
+                if done and critic and not reviewed and not result.report.errors:
+                    reviewed = True
+                    feedback = _run_critic(req, ctx, client, result)
+                    if feedback:
+                        best = (result.itinerary, result.report)
+                        content, done, fixes = feedback, False, 0
             else:
                 try:
                     content, is_error = run_tool(tu.name, args, ctx), False
@@ -156,13 +181,44 @@ def plan_day(
                             "content": content, "is_error": is_error})
         if done:
             result.weather = ctx.weather
+            _keep_better(result, best)
             return result
         messages.append({"role": "user", "content": results})
 
     result.weather = ctx.weather
+    _keep_better(result, best)
     if result.itinerary is None:
         result.error = f"No plan after {MAX_TURNS} turns."
     return result
+
+
+def _run_critic(req: TripRequest, ctx: ToolContext, client: Any, result: AgentResult) -> str | None:
+    """Run the critic on the accepted plan. Returns feedback for the planner, or None if approved."""
+    cr = critic_mod.review_plan(req, result.itinerary, client, ctx,
+                                validator_report=result.report.to_dict())
+    result.review, result.critic_trace, result.critic_usage = cr.review, cr.trace, cr.usage
+    for k in USAGE_FIELDS:
+        result.usage[k] += cr.usage.get(k, 0)
+    if cr.error or not cr.wants_revision:
+        return None
+    result.first_itinerary = result.itinerary
+    return ("A second agent (a local-guide critic) reviewed your plan and asks for changes:\n"
+            + cr.feedback()
+            + "\nRevise the plan to fix the major issues (you may ignore a suggestion you are sure is "
+            "wrong). All rules still apply: only places from search_places, check_open and travel for "
+            "changed stops. Then call submit_itinerary again with the full revised plan.")
+
+
+def _keep_better(result: AgentResult, best: tuple[Itinerary, validator.Report] | None) -> None:
+    """After a critic-driven revision keep it only if the validator score did not drop."""
+    if best is None:
+        return
+    changed = result.itinerary is not None and result.itinerary.model_dump() != best[0].model_dump()
+    if changed and result.report is not None and result.report.score >= best[1].score:
+        result.revised = True
+        return
+    result.itinerary, result.report = best
+    result.revised = False
 
 
 def _handle_submit(args: dict, req: TripRequest, ctx: ToolContext, result: AgentResult,
