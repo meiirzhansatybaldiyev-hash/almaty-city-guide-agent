@@ -64,13 +64,14 @@ All three return the same JSON itinerary and are checked by the same determinist
 - Not measured: whether a real person would enjoy the plan. A small human rating by the team
   would be the next step.
 
-## Second agent: planner + critic (in progress)
+## Second agent: planner + critic
 
 `guide/critic.py` adds a reviewer agent (see PLAN.md §3, DECISIONS.md). The 9-criterion rubric
-cannot measure what it improves, so it is compared with the planner alone by a blind pairwise
-judge (`eval/judge.py`).
+cannot measure what it improves, so we look at what the critic did and use a blind pairwise judge
+(`eval/judge.py`).
 
-First real run (one case, "one day, mountains and good food", 30 000 KZT):
+### Claude Opus 5.5 — one case
+"One day, mountains and good food", 30 000 KZT:
 
 | | planner alone | planner + critic |
 |---|---|---|
@@ -81,7 +82,50 @@ First real run (one case, "one day, mountains and good food", 30 000 KZT):
 The planner swapped the last two stops: Kok-Tobe before sunset, then dinner. Cost of this run:
 ≈ $0.31 in total, of which the critic itself ≈ 17 k tokens / ≈ $0.07; the rest is the planner,
 including its revision round (the planner alone averaged ≈ $0.17 per plan in the eval above).
+The full 12-case run on Claude could not be done: the API balance ran out (see DECISIONS.md).
 
-**Pending:** the full 12-case run (`python eval/run_eval.py --only agent_critic --add-to <results>`
-then `python eval/judge.py <results> agent agent_critic`) stopped at the first case because the API
-credit ran out. The table will be added after the rerun.
+### Gemini 3.5 Flash-Lite (free tier) — all 12 cases
+Run on Google's free tier through `guide/gemini_client.py`, same cases, dates and weather as above.
+Raw results (git-ignored): `eval/results/gemini-final.json`.
+
+| | planner alone | planner + critic |
+|---|---|---|
+| rubric, overall | 81 % | 74 % |
+| cases with no plan at all (planner ran out of 16 turns) | 2 | 3 |
+| avg time / tool calls / tokens per plan | 47 s / 15 / 38 k | 76 s / 21 / 55 k |
+| plans the critic reviewed (only valid plans are reviewed) | — | 8 of 12 |
+| critic verdicts | — | 6 approve, 2 revise |
+| revisions kept (validator score did not drop) | — | 1 |
+
+**The rubric difference is not the critic's effect.** It comes entirely from "no plan" cases, i.e.
+the small model sometimes fails to finish planning in 16 turns. That happens *before* the critic
+runs, so it is run-to-run noise. (A first run showed 81 % vs 98 % because the critic mode had been
+given 24 turns instead of 16; we fixed that and reran — DECISIONS.md, "Agent mistake".)
+
+What the critic actually did:
+- **kids** — "revise": two museums in a row for children aged 6 and 9. The planner kept searching for
+  alternatives and used up its 8 revision turns without submitting, so the original plan was kept.
+- **nature-full-day** — "revise": the day ended at 15:45 although the user asked until 20:00. The planner
+  added Kok-Tobe in the evening; revision kept.
+- Six plans approved with scores 8–9/10. With the small model the critic is lenient.
+
+**Blind pairwise judge** (both orders; a win counts only if it holds in both):
+
+| comparison | result |
+|---|---|
+| planner alone vs planner + critic, 8 cases where both produced a plan | critic 4, alone 2, ties 2 |
+| before vs after the critic's revision, same run — nature-full-day (Gemini) | after wins in both orders |
+| before vs after — mountains and food (Claude) | tie: the judge picked the plan in position B both times |
+
+### Conclusion and caveats
+- The critic finds real problems a rule check can't: double lunch, sunset timing, a too-short day,
+  a tiring day for children. When it asks for a revision and the revision is kept, the judge
+  prefers the revised plan or calls a tie.
+- The effect is small and the sample is tiny: 2 revisions out of 8 reviewed plans on Gemini,
+  1 on Claude. 4–2 in the pairwise test is not statistically meaningful.
+- The critic makes a plan ~60 % slower and ~45 % more tokens, so it is **opt-in** ("Второе мнение").
+- Judge caveats: the free tier allowed only 20 requests/day for `gemini-3-flash` and the other model
+  was overloaded (503), so the final judge is the same model as the planner. It does not know which
+  plan is which, but it may share the planner's taste. We also saw position bias (B, B), which is
+  why each pair is judged in both orders.
+- Gemini Flash-Lite results are not comparable with the Claude results above: a much smaller model.

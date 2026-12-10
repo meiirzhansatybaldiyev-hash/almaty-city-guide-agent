@@ -14,6 +14,7 @@ from pydantic import ValidationError
 
 from . import critic as critic_mod
 from . import geo, validator
+from .gemini_client import GeminiClient, is_gemini
 from .models import Itinerary, TripRequest
 from .places import Place, default_corpus
 from .tools import TOOLS, ToolContext, run_tool
@@ -23,7 +24,7 @@ DEFAULT_MODEL = "claude-opus-5-5"
 # models that accept server-side refusal fallbacks (beta)
 FALLBACK_MODELS = {"claude-opus-5-5", "claude-fable-5-2", "claude-fable-5-1", "claude-opus-5", "claude-sonnet-5-5"}
 MAX_TURNS = 16
-MAX_TURNS_WITH_CRITIC = 24
+REVISION_TURNS = 8  # extra turns only after the critic asks for a revision
 # input_tokens counts only uncached input; cached prefix tokens are reported separately
 USAGE_FIELDS = ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens", "output_tokens")
 MAX_FIXES = 1
@@ -77,7 +78,11 @@ class AgentResult:
         }
 
 
-def make_client() -> Any:
+def make_client(model: str | None = None) -> Any:
+    """Claude by default; a Gemini adapter when the model name starts with 'gemini'."""
+    model = model or os.getenv("GUIDE_MODEL", DEFAULT_MODEL)
+    if is_gemini(model):
+        return GeminiClient()
     import anthropic  # imported lazily so tests run without the package configured
 
     return anthropic.Anthropic()
@@ -116,9 +121,9 @@ def plan_day(
     model: str | None = None,
     critic: bool = False,
 ) -> AgentResult:
-    client = client or make_client()
-    corpus = corpus or default_corpus()
     model = model or os.getenv("GUIDE_MODEL", DEFAULT_MODEL)
+    client = client or make_client(model)
+    corpus = corpus or default_corpus()
     effort = os.getenv("GUIDE_EFFORT", "medium")
     start = (req.start_lat, req.start_lon) if req.start_lat and req.start_lon else geo.CITY_CENTRE
     ctx = ToolContext(corpus=corpus, trip_date=req.date, start=start, weather_fn=weather_fn)
@@ -128,9 +133,11 @@ def plan_day(
     nudged = False
     reviewed = False
     best: tuple[Itinerary, validator.Report] | None = None  # plan before the critic's review
-    max_turns = MAX_TURNS_WITH_CRITIC if critic else MAX_TURNS
+    max_turns = MAX_TURNS
 
-    for turn in range(1, max_turns + 1):
+    turn = 0
+    while turn < max_turns:
+        turn += 1
         result.turns = turn
         resp = _create(client, model, messages, effort)
         usage = getattr(resp, "usage", None)
@@ -170,6 +177,8 @@ def plan_day(
                     if feedback:
                         best = (result.itinerary, result.report)
                         content, done, fixes = feedback, False, 0
+                        # same budget as without the critic until the review, then a few more
+                        max_turns = turn + REVISION_TURNS
             else:
                 try:
                     content, is_error = run_tool(tu.name, args, ctx), False
@@ -188,7 +197,7 @@ def plan_day(
     result.weather = ctx.weather
     _keep_better(result, best)
     if result.itinerary is None:
-        result.error = f"No plan after {MAX_TURNS} turns."
+        result.error = f"No plan after {max_turns} turns."
     return result
 
 

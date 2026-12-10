@@ -52,6 +52,28 @@ Result: 969 places, all 11 landmarks present. Also: curated price overrides are 
 category, so the cafe called "Медеу" no longer gets the ice rink's price.
 Also added retries and mirror servers because Overpass often answers 502/504.
 
+## 2026-12-10 — Agent mistake: the critic mode got more turns, which looked like a critic win
+First Gemini eval: planner alone 81 %, planner + critic 98 % on the rubric. Reading the cases
+showed this was not the critic's doing: the critic only runs after a *valid* plan, and the two
+big differences were cases where the planner alone ran out of its 16 turns ("No plan"), while in
+critic mode the coding agent had raised the limit to 24 turns for the whole run (walk-only used
+all 24). Fix: the same 16 turns before the review in both modes; 8 extra turns only after the
+critic asks for a revision. Test added. The critic mode was rerun with the fix.
+Lesson: when comparing two systems, change one thing only.
+
+## 2026-12-10 — Gemini adapter so the eval can run on a free key
+The Anthropic balance ran out before the critic eval, and a top-up did not arrive in time. We
+did not reuse the old Gemini key from the notebook (it is public in git history and must be
+revoked); a team member created a new key, stored only in `.env` as `GEMINI_API_KEY`.
+Instead of rewriting the agents we added `guide/gemini_client.py`: it accepts the same calls as
+the Anthropic SDK (`messages.create` with system, tools, tool results, JSON schema output) and
+translates them to the Gemini REST API with httpx (no new dependency). Gemini 3 requires its
+"thought signatures" to be sent back with function calls, so the adapter keeps the raw parts.
+It retries 429/503 with the delay Gemini suggests. `GUIDE_MODEL=gemini-…` switches everything.
+Model: `gemini-3.5-flash-lite` (the free tier rejected 2.5-flash and Pro). Judge:
+`gemini-3-flash-preview`, a different model from the planner.
+Caveat: results on Gemini are not directly comparable with the Claude results in REPORT.md.
+
 ## 2026-12-10 — Second agent: a critic that reviews quality (Satybaldiyev Meyirzhan)
 The validator only checks hard rules, and the planner already passes them in every eval case, so
 the score can no longer show improvements. What it cannot see is quality: in a real run the planner

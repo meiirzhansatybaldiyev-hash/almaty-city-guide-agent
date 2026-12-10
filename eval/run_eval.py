@@ -60,6 +60,7 @@ def main() -> int:
     load_dotenv(ROOT / ".env")
     ap = argparse.ArgumentParser()
     ap.add_argument("--limit", type=int)
+    ap.add_argument("--ids", help="comma list of case ids to run (default: all)")
     ap.add_argument("--only", default=",".join(SYSTEMS),
                     help=f"comma list of systems to run, from {SYSTEMS}")
     ap.add_argument("--add-to", metavar="RESULTS_JSON",
@@ -69,6 +70,9 @@ def main() -> int:
     a = ap.parse_args()
 
     cases = json.loads((ROOT / "eval" / "cases.json").read_text(encoding="utf-8"))[: a.limit]
+    if a.ids:
+        wanted = set(a.ids.split(","))
+        cases = [c for c in cases if c["id"] in wanted]
     by_id = {c["id"]: c for c in cases}
     corpus = default_corpus()
     if a.rescore:
@@ -96,6 +100,8 @@ def main() -> int:
     out = out_dir / f"{datetime.now():%Y%m%d-%H%M%S}.json"
     import anthropic
 
+    from guide.gemini_client import GeminiError
+
     for row in rows:
         req = to_request(by_id[row["id"]], date.today())
         req.date = date.fromisoformat(row["date"])
@@ -105,7 +111,7 @@ def main() -> int:
         try:
             for system in systems:
                 row[system] = run_system(system, req, corpus, weather)
-        except anthropic.APIStatusError as exc:
+        except (anthropic.APIStatusError, GeminiError) as exc:
             # e.g. no credit left: keep what is done; rerun the rest later with --add-to <this file>
             print(f"   stopped: {exc.status_code} {exc.message}", file=sys.stderr)
             break
@@ -130,6 +136,7 @@ def run_system(system: str, req: TripRequest, corpus, weather) -> dict:
             "error": res.error, "turns": res.turns,
             "tool_calls": len(res.trace) + len(res.critic_trace),
             "usage": res.usage, "seconds": round(clock.time() - t0, 1),
+            "model": os.getenv("GUIDE_MODEL", DEFAULT_MODEL),
             "itinerary": res.itinerary.model_dump() if res.itinerary else None,
         }
         if system == "agent_critic":

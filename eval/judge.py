@@ -89,7 +89,7 @@ def main() -> int:
     rows = json.loads(path.read_text(encoding="utf-8"))
     cases = {c["id"]: c for c in json.loads((ROOT / "eval" / "cases.json").read_text(encoding="utf-8"))}
     model = os.getenv("GUIDE_JUDGE_MODEL", JUDGE_MODEL)
-    client = make_client()
+    client = make_client(model)
     usage: dict = {}
     tally = {"x": 0, "y": 0, "tie": 0}
     for row in rows:

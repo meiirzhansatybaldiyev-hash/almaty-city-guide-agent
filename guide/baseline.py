@@ -61,9 +61,10 @@ def plan_day_baseline(
     corpus: dict[str, Place] | None = None,
 ) -> Itinerary | None:
     """One call, no tools. If `usage` is given, token counts are added to it."""
-    client = client or make_client()
+    model = model or os.getenv("GUIDE_MODEL", DEFAULT_MODEL)
+    client = client or make_client(model)
     resp = client.messages.create(
-        model=model or os.getenv("GUIDE_MODEL", DEFAULT_MODEL),
+        model=model,
         max_tokens=16000,
         # the long place list is the same for every case: cache it
         system=[{"type": "text", "text": system_prompt(mode, corpus),

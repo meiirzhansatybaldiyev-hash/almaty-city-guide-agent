@@ -29,6 +29,8 @@ def api_plan(req: TripRequest, critic: bool = False) -> dict:
     """POST /api/plan?critic=true runs the second (critic) agent after the planner."""
     import anthropic
 
+    from .gemini_client import GeminiError
+
     try:
         res = plan_day(req, critic=critic)
     except anthropic.AuthenticationError:
@@ -39,6 +41,9 @@ def api_plan(req: TripRequest, critic: bool = False) -> dict:
         raise HTTPException(503, "No ANTHROPIC_API_KEY. Copy .env.example to .env and add your key.")
     except anthropic.RateLimitError:
         raise HTTPException(429, "Claude API rate limit reached. Try again in a minute.")
+    except GeminiError as exc:
+        code = 429 if exc.status_code == 429 else 503 if exc.status_code == 401 else 502
+        raise HTTPException(code, f"Gemini API error: {exc.message}")
     except anthropic.APIError as exc:
         raise HTTPException(502, f"Claude API error: {exc}")
     if res.itinerary is None:

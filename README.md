@@ -90,6 +90,12 @@ Latest results: [`eval/REPORT.md`](eval/REPORT.md).
 Cost note: one agent plan is ~6–12 model calls. Set `GUIDE_MODEL=claude-haiku-5-5` in `.env` for
 cheap development runs.
 
+**Free option: Gemini.** Put `GEMINI_API_KEY=...` (from aistudio.google.com) and
+`GUIDE_MODEL=gemini-3.5-flash-lite` in `.env`. `guide/gemini_client.py` translates the same agent
+calls to the Gemini API, so everything (app, CLI, critic, eval) runs unchanged. The free tier has
+per-minute and per-day limits; the client waits and retries on per-minute limits. Results on a
+small free model are weaker than on Claude (see `eval/REPORT.md`).
+
 ## Data
 
 - Places: © OpenStreetMap contributors, ODbL — fetched with `python scripts/fetch_places.py`

@@ -74,3 +74,15 @@ def test_revision_that_breaks_validation_is_dropped():
 def test_revise_with_only_minor_issues_does_not_trigger_revision():
     cr = CriticResult(review=review("revise", "minor"))
     assert not cr.wants_revision
+
+
+def test_critic_mode_gives_the_planner_no_extra_turns_before_the_review():
+    from guide import agent
+    from tests.fakes import text
+
+    talk = [response(text("думаю…"), stop_reason="end_turn")]
+    # the planner never submits: with or without the critic it must stop at MAX_TURNS
+    client = FakeClient([response(tool_use(f"t{i}", "get_weather", {"date": "2026-12-19"}))
+                         for i in range(agent.MAX_TURNS)] + talk)
+    res = plan_day(REQ, client=client, corpus=corpus(), weather_fn=dry_weather, model="m", critic=True)
+    assert res.itinerary is None and res.turns == agent.MAX_TURNS
