@@ -67,7 +67,8 @@ Open http://127.0.0.1:8000.
 What the page can do: quick-start presets, transport choice (walk, bus, metro, scooter, own car,
 taxi), "I'm here now" start point, live list of the agent's steps, weather / sunset chips,
 numbered map with a colour per transport mode, 2GIS / route / taxi links per stop, "replace this
-stop", saved plans, share link (also to Telegram), dark theme, RU / KZ / EN.
+stop", "shift the day an hour earlier / later" (re-checked without the LLM), "add to calendar"
+(.ics), route links to 2GIS, saved plans, share link (also to Telegram), dark theme, RU / KZ / EN.
 
 **Install on a phone (PWA).** Open the site over HTTPS (or `localhost`) in Chrome (Android) →
 menu → "Add to home screen" / "Install app"; on iPhone Safari → Share → "Add to Home Screen".
@@ -75,6 +76,10 @@ It opens full-screen with its own icon; saved plans and shared links work offlin
 
 **Public deployment.** Set `GUIDE_ACCESS_CODE` (users must type it) and `GUIDE_RATE_LIMIT`
 (plans per IP per hour, default 20) so a public link cannot spend your API key without limit.
+`GUIDE_BACKUP_MODELS` (e.g. `gemini-3.1-flash-lite`) are tried when the main model's daily quota is
+used up; identical requests are served from a cache for `GUIDE_CACHE_HOURS` (default 6). If no
+model can answer, the site offers a ready example plan from `data/demo.json`
+(`python scripts/make_demo.py` remakes them).
 Any host that runs `uvicorn guide.app:app --host 0.0.0.0 --port $PORT` works.
 
 Command line:
