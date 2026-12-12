@@ -61,3 +61,14 @@ def test_kazakh_food_search_finds_regional_cuisine():
     found = places.search(c, categories=["restaurant", "cafe"], keywords="казахская кухня плов", limit=15)
     assert len(found) >= 10
     assert places.expand_keywords("плов")[:3] == ["плов", "regional", "uzbek"]
+
+
+def test_kid_friendly_ranks_but_keeps_cafes():
+    # live bug: with kid_friendly=True cafe search returned 0 and the agent ran out of turns
+    from guide import places
+
+    c = places.default_corpus()
+    cafes = places.search(c, categories=["restaurant", "cafe"], kid_friendly=True, limit=5)
+    assert len(cafes) == 5
+    mixed = places.search(c, categories=["zoo", "cafe"], kid_friendly=True, limit=3)
+    assert mixed[0].category == "zoo"

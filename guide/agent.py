@@ -24,6 +24,7 @@ DEFAULT_MODEL = "claude-opus-5-5"
 # models that accept server-side refusal fallbacks (beta)
 FALLBACK_MODELS = {"claude-opus-5-5", "claude-fable-5-2", "claude-fable-5-1", "claude-opus-5", "claude-sonnet-5-5"}
 MAX_TURNS = 16
+WRAP_UP_TURNS = 3  # warn the model this many turns before the limit
 REVISION_TURNS = 8  # extra turns only after the critic asks for a revision
 # input_tokens counts only uncached input; cached prefix tokens are reported separately
 USAGE_FIELDS = ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens", "output_tokens")
@@ -223,6 +224,11 @@ def plan_day(
             result.weather = ctx.weather
             _keep_better(result, best)
             return result
+        left = max_turns - turn
+        if 0 < left <= WRAP_UP_TURNS and result.itinerary is None:
+            # weaker models keep searching forever; tell them to finish with what they have
+            results.append({"type": "text", "text": f"Only {left} turn(s) left. Stop searching and call "
+                            "submit_itinerary now with the places you already found."})
         messages.append({"role": "user", "content": results})
 
     result.weather = ctx.weather

@@ -109,8 +109,6 @@ def search(
             continue
         if indoor_only and not p.indoor:
             continue
-        if kid_friendly and not p.kid_friendly and p.category not in ("park", "museum"):
-            continue
         if max_cost_kzt is not None and p.cost_kzt > max_cost_kzt:
             continue
         hay = " ".join([*p.all_names, p.cuisine or ""]).lower()
@@ -123,7 +121,9 @@ def search(
     def rank(p: Place) -> tuple:
         # prefer places with known hours and curated info, then closer ones
         dist = geo.haversine_km(near, p.coords) if near else 0.0
-        return (p.opening_hours is None, p.website is None, dist)
+        # kid_friendly only ranks: few places are tagged, and cafes, malls etc. are fine with kids
+        kid_first = kid_friendly and not (p.kid_friendly or p.category in ("park", "museum", "zoo", "theme_park"))
+        return (kid_first, p.opening_hours is None, p.website is None, dist)
 
     out.sort(key=rank)
     return out[:limit]

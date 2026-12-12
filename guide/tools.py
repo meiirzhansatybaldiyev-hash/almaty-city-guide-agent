@@ -46,7 +46,7 @@ TOOLS: list[dict] = [
                 "near_place_id": {"type": "string", "description": "Rank by distance from this place id. Empty for city centre / user start."},
                 "radius_km": {"type": "number", "description": "Max distance from the reference point. 0 for no limit."},
                 "indoor_only": {"type": "boolean"},
-                "kid_friendly": {"type": "boolean"},
+                "kid_friendly": {"type": "boolean", "description": "Put places good for children first (does not hide others)."},
                 "limit": {"type": "integer", "description": "1-15"},
             },
             "required": ["categories", "keywords", "near_place_id", "radius_km", "indoor_only", "kid_friendly", "limit"],
@@ -173,7 +173,11 @@ def run_tool(name: str, args: dict, ctx: ToolContext) -> str:
                                           hhmm_to_time("12:00"), hhmm_to_time("12:01"))
             p["hours_on_trip_day"] = why
         ctx.seen_ids.update(p["id"] for p in out)
-        return json.dumps({"count": len(out), "places": out}, ensure_ascii=False)
+        res = {"count": len(out), "places": out}
+        if not out:
+            res["hint"] = ("Nothing found. Drop keywords or indoor_only, widen radius_km or the categories, "
+                           "and don't repeat the same search.")
+        return json.dumps(res, ensure_ascii=False)
 
     if name == "check_open":
         p = ctx.corpus.get(args["place_id"])

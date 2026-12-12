@@ -94,6 +94,14 @@ revision round) against ≈ $0.17 average for the planner alone — the critic i
 The first full critic eval stopped at case 1: the API balance ran out. `run_eval.py` now
 saves after every case and stops cleanly on API errors, so a rerun with `--add-to` continues.
 
+## 2026-12-13 — "No plan after 16 turns" on the live site
+A request with children failed on Gemini 3.5 flash-lite: `kid_friendly=true` hid every place not
+tagged for kids (only 15 of 969), so every cafe or mall search returned 0 and the agent spent all
+16 turns searching. Fixes: `kid_friendly` now only ranks kid places first and hides nothing; an
+empty search returns a hint to loosen the filters; 3 turns before the limit the agent is told to
+submit with what it has. Checked live: the kids request went from 2 of 2 failures to 3 of 3 plans.
+Test: `test_kid_friendly_ranks_but_keeps_cafes`.
+
 ## 2026-12-13 — Route links to 2GIS
 2GIS is the map most people in Almaty use, so each leg of a plan now has a "route in 2GIS" link
 and the plan has "Whole day in 2GIS". Links only (no 2GIS API key, nothing paid): drawing real
