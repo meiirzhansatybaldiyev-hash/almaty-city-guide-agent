@@ -3,15 +3,13 @@ from __future__ import annotations
 import json
 import sys
 from dataclasses import replace
-from pathlib import Path
-from subprocess import CompletedProcess
 
 import httpx
 import pytest
 from fastapi.testclient import TestClient
 
 import guide.__main__ as cli
-from guide import backup, backup_codex, geo
+from guide import backup, backup_grok, geo
 from guide.agent import AgentResult
 from guide.app import app
 from guide.models import Itinerary, Stop, TripRequest
@@ -77,7 +75,7 @@ def calls(monkeypatch):
         requests.append((context, options))
         return json.dumps({"place_id": "node/6", "why": "Подходит по времени."})
 
-    monkeypatch.setattr(backup, "select_with_codex", select)
+    monkeypatch.setattr(backup, "select_with_grok", select)
     return requests
 
 
@@ -143,7 +141,7 @@ def test_budget_requires_lower_day_total(calls):
     ],
 )
 def test_rejects_unlisted_candidate_or_invalid_response(monkeypatch, bad_output):
-    monkeypatch.setattr(backup, "select_with_codex", lambda *args: bad_output)
+    monkeypatch.setattr(backup, "select_with_grok", lambda *args: bad_output)
     res = backup.find_backup(trip(), corpus=catalogue())
     assert res.status == "unavailable"
     assert res.error == "invalid_selection"
@@ -284,7 +282,7 @@ def test_cli_can_run_without_calling_the_planner(monkeypatch, capsys, tmp_path, 
     assert cli.main() == 0
     output = json.loads(capsys.readouterr().out)
     assert output["replacement"]["id"] == "node/6"
-    assert output["trace"][-1] == {"step": "codex_selection", "place_id": "node/6"}
+    assert output["trace"][-1] == {"step": "grok_selection", "place_id": "node/6"}
 
 
 def test_web_example_has_a_valid_route_with_a_preset_replacement():
@@ -296,89 +294,68 @@ def test_web_example_has_a_valid_route_with_a_preset_replacement():
     assert len(data["plan"]["points"]) == 3
 
 
-def test_codex_cli_only_accepts_shortlisted_ids_in_its_schema(monkeypatch):
-    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
-
-    def run(args, *, input, cwd, **kwargs):
-        assert args[:4] == ["codex", "-a", "never", "exec"]
-        assert args[-1] == "-"
-        assert "shell_tool" in args and 'web_search="disabled"' in args
-        assert not (cwd / ".git").exists()
-        schema = Path(args[args.index("--output-schema") + 1])
-        props = json.loads(schema.read_text())["properties"]
-        assert props["place_id"]["enum"] == ["node/6"]
-        assert "Музей" in input
-        output = Path(args[args.index("--output-last-message") + 1])
-        output.write_text(
-            '{"place_id": "node/6", "why": "Подходит."}', encoding="utf-8"
-        )
-        return CompletedProcess(args, 0, stdout="", stderr="")
-
-    monkeypatch.setattr(backup_codex.subprocess, "run", run)
-    res = backup.find_backup(trip(), corpus=catalogue())
-    assert res.status == "found"
-
-
-def test_codex_failure_is_visible_without_cli_diagnostics(monkeypatch):
-    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
-    monkeypatch.setattr(
-        backup_codex.subprocess,
-        "run",
-        lambda args, **kw: CompletedProcess(
-            args, 1, stdout="", stderr="Read-only file system: /machine/private/path"
-        ),
-    )
-    res = backup.find_backup(trip(), corpus=catalogue())
-    assert res.status == "unavailable"
-    assert res.error == "codex_read_only"
-    assert "/machine/private/path" not in str(res)
-
-
-def test_openai_key_selects_the_codex_responses_api(monkeypatch):
-    monkeypatch.setenv("OPENAI_API_KEY", "test-key")
-    monkeypatch.delenv("GUIDE_CODEX_MODEL", raising=False)
+def test_grok_key_uses_xai_with_a_shortlisted_id_schema(monkeypatch):
+    monkeypatch.setenv("XAI_API_KEY", "test-key")
+    monkeypatch.delenv("GUIDE_GROK_MODEL", raising=False)
 
     def handle(request):
-        assert request.url == "https://api.openai.com/v1/responses"
+        assert request.url == "https://api.x.ai/v1/chat/completions"
         assert request.headers["authorization"] == "Bearer test-key"
         body = json.loads(request.content)
-        assert body["model"] == "gpt-5.3-codex"
-        assert body["store"] is False
-        format_ = body["text"]["format"]
-        assert format_["strict"] and format_["schema"]["properties"]["place_id"][
-            "enum"
-        ] == ["node/6"]
+        assert body["model"] == "grok-4.3"
+        assert body["messages"][0]["role"] == "system"
+        data = json.loads(body["messages"][1]["content"])
+        assert data["reason"] == "rain"
+        assert [place["id"] for place in data["verified_candidates"]] == ["node/6"]
+        format_ = body["response_format"]["json_schema"]
+        assert format_["strict"]
+        assert format_["schema"]["properties"]["place_id"]["enum"] == ["node/6"]
         return httpx.Response(
             200,
             json={
-                "status": "completed",
-                "output": [
-                    {"type": "reasoning"},
+                "choices": [
                     {
-                        "type": "message",
-                        "content": [
-                            {
-                                "type": "output_text",
-                                "text": '{"place_id":"node/6","why":"Подходит по времени."}',
-                            }
-                        ],
-                    },
+                        "finish_reason": "stop",
+                        "message": {
+                            "content": '{"place_id":"node/6","why":"Подходит по времени."}'
+                        },
+                    }
                 ],
             },
         )
 
     with httpx.Client(transport=httpx.MockTransport(handle)) as client:
-        monkeypatch.setattr(backup_codex.httpx, "post", client.post)
+        monkeypatch.setattr(backup_grok.httpx, "post", client.post)
         res = backup.find_backup(trip(), corpus=catalogue())
     assert res.status == "found"
     assert res.replacement["id"] == "node/6"
 
 
-def test_codex_api_reports_an_invalid_key(monkeypatch):
-    monkeypatch.setenv("OPENAI_API_KEY", "test-key")
+def test_missing_grok_key_skips_network(monkeypatch):
+    monkeypatch.delenv("XAI_API_KEY", raising=False)
+
+    def unexpected_request(*args, **kwargs):
+        pytest.fail("Plan B must skip the HTTP request when XAI_API_KEY is missing")
+
+    monkeypatch.setattr(backup_grok.httpx, "post", unexpected_request)
+    res = backup.find_backup(trip(), corpus=catalogue())
+    assert res.status == "unavailable"
+    assert res.error == "grok_missing"
+
+
+@pytest.mark.parametrize(
+    ("status", "error"), [(401, "grok_auth"), (429, "grok_rate"), (500, "grok_failed")]
+)
+def test_grok_api_errors_hide_provider_details(monkeypatch, status, error):
+    monkeypatch.setenv("XAI_API_KEY", "test-key")
     monkeypatch.setattr(
-        backup_codex.httpx, "post", lambda *args, **kwargs: httpx.Response(401)
+        backup_grok.httpx,
+        "post",
+        lambda *args, **kwargs: httpx.Response(
+            status, text="private provider diagnostics"
+        ),
     )
     res = backup.find_backup(trip(), corpus=catalogue())
     assert res.status == "unavailable"
-    assert res.error == "codex_auth"
+    assert res.error == error
+    assert "private provider diagnostics" not in str(res)
