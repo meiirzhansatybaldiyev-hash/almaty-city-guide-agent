@@ -27,7 +27,7 @@ The first prototype (Gemini, places hard-coded in the prompt) is kept in
 - Optional second agent, the **critic** (`--critic` / "Второе мнение" checkbox): reviews the plan
   like a local guide (meal times, variety, pace, fit to the request) with read-only tools; the
   planner revises once if the critic finds a major issue.
-- Optional third agent, **Plan B** (Grok): suggests a replacement for one stop if it closes, you want
+- Optional third agent, **Plan B** (Gemini): suggests a replacement for one stop if it closes, you want
   to go indoors, or you need to spend less. It keeps the original time slot and shows the
   substitute's source, estimated cost and travel times to and from it.
 - Output: ordered stops with arrive/leave time, travel mode/time, estimated cost, reason and source;
@@ -35,8 +35,7 @@ The first prototype (Gemini, places hard-coded in the prompt) is kept in
 
 ## Setup (clean machine)
 
-Requirements: Python 3.12+. The planner and critic support Claude and Gemini. Plan B uses
-xAI Grok.
+Requirements: Python 3.12+. The planner and critic support Claude and Gemini. Plan B uses Gemini.
 
 ```
 git clone https://github.com/meiirzhansatybaldiyev-hash/almaty-city-guide-agent.git
@@ -50,9 +49,10 @@ copy .env.example .env          # Windows  (cp .env.example .env on macOS / Linu
 
 For the planner and critic, set `ANTHROPIC_API_KEY` in the git-ignored `.env` for Claude,
 or set `GEMINI_API_KEY` and `GUIDE_MODEL=gemini-3.5-flash-lite` for Gemini.
-For Plan B, set `XAI_API_KEY` from the [xAI Console](https://console.x.ai/) in the server
-environment or the git-ignored `.env`. Plan B uses `grok-4.3` by default. Set
-`GUIDE_GROK_MODEL` to use another Grok model with structured outputs.
+For Plan B, set `GEMINI_API_KEY` from [Google AI Studio](https://aistudio.google.com/api-keys)
+in the server environment or the git-ignored `.env`. Plan B uses `gemini-3.5-flash-lite`
+by default and shares the planner's key when the planner uses Gemini. Set
+`GUIDE_BACKUP_MODEL` to use another Gemini model with structured output support.
 
 Windows note: if `python -m venv .venv` fails inside `ensurepip`, the project folder path is too
 long (over 260 characters). Clone into a short path such as `C:\dev\almaty-guide`.
@@ -97,7 +97,7 @@ python -m guide "Музеи без такси" --transport walk,bus,metro --lang
 `--backup-stop` starts at 1. `--backup-reason` accepts `rain`, `closed` (the default), or `budget`.
 Use `--backup-input` to run Plan B directly on a saved route. The file uses the same fields as
 `POST /api/backup` (`request`, `itinerary`, `stop_index`, and `reason`). With `--json`, the
-response includes the checked candidate IDs and the Grok selection. If no candidate fits,
+response includes the checked candidate IDs and the Gemini selection. If no candidate fits,
 the original itinerary remains available.
 
 ## Tests (offline, no API key needed)
@@ -147,7 +147,7 @@ anthropic, FastAPI, Uvicorn, Pydantic, httpx, python-dotenv, pytest; Leaflet for
 | `guide/agent.py` | Agent loop (Claude tool use) + self-correction |
 | `guide/critic.py` | Second agent: critic that reviews the plan (read-only tools) |
 | `guide/backup.py` | Third agent: checks and picks a replacement for one stop |
-| `guide/backup_grok.py` | xAI Grok adapter for structured candidate selection |
+| `guide/backup_gemini.py` | Structured candidate selection with Gemini |
 | `guide/tools.py` | Tool schemas and their implementation |
 | `guide/validator.py` | 9 rubric checks, shared by app and eval |
 | `guide/baseline.py` | No-tools baseline |

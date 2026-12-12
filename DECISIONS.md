@@ -2,6 +2,13 @@
 
 Format: date — decision — why — (who). Add entries where the agent was wrong and how we noticed.
 
+## 2026-12-12 — Use Gemini for Plan B (Amantaeva Aruzhan)
+
+Plan B now uses Gemini 3.5 Flash-Lite and the project's existing `GEMINI_API_KEY`.
+It sends one structured request using the shared Gemini adapter and returns quota
+errors promptly. The server still verifies the selected ID against the checked
+shortlist. The planner and critic retain their own model setting.
+
 ## 2026-12-12 — Use Grok for the Plan B selection (Amantaeva Aruzhan)
 
 Plan B now uses the xAI Chat Completions API with `XAI_API_KEY` and Grok 4.3 by
