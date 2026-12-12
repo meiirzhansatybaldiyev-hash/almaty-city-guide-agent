@@ -9,7 +9,7 @@ Read `PLAN.md` first. Record every important decision in `DECISIONS.md`.
   - `agent.py` — Claude tool-use loop (manual loop, no beta helpers)
   - `critic.py` — second agent: reviews the plan with read-only tools; planner may revise once
   - `backup.py` — third agent: picks a checked substitute for one itinerary stop
-  - `backup_codex.py` — Codex API and CLI adapter for the third agent
+  - `backup_grok.py` — xAI API adapter for the third agent
   - `tools.py` — tool JSON schemas + dispatch to Python functions
   - `places.py`, `opening_hours.py`, `geo.py`, `weather.py` — the tool implementations
   - `validator.py` — deterministic checks of an itinerary (also used by the eval)
@@ -25,7 +25,7 @@ Read `PLAN.md` first. Record every important decision in `DECISIONS.md`.
 
 1. Python 3.12, type hints, small functions. Format like `ruff format` would.
 2. Never commit secrets. Keys come from environment variables / `.env` (git-ignored).
-3. Tests never call the network or the real LLM. Mock Codex calls and use the fake Claude
+3. Tests never call the network or the real LLM. Mock Grok calls and use the fake Claude
    client in `tests/fakes.py`.
 4. The LLM must never invent places: every stop in a plan must come from `search_places`.
    If you change the prompt, keep this rule in it.

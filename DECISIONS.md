@@ -2,6 +2,13 @@
 
 Format: date — decision — why — (who). Add entries where the agent was wrong and how we noticed.
 
+## 2026-12-12 — Use Grok for the Plan B selection (Amantaeva Aruzhan)
+
+Plan B now uses the xAI Chat Completions API with `XAI_API_KEY` and Grok 4.3 by
+default. The request limits the model to verified candidate IDs via a structured
+response schema. Python checks the selected ID and serves the catalogue facts.
+The app reports missing credentials, authorization errors and quota separately.
+
 ## 2026-12-10 — Use Codex for the Plan B selection (Amantaeva Aruzhan)
 
 Plan B uses Codex through the Responses API when an OpenAI key is configured. It also supports
