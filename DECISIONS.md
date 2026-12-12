@@ -94,6 +94,15 @@ revision round) against ≈ $0.17 average for the planner alone — the critic i
 The first full critic eval stopped at case 1: the API balance ran out. `run_eval.py` now
 saves after every case and stops cleanly on API errors, so a rerun with `--add-to` continues.
 
+## 2026-12-13 — Route links to 2GIS
+2GIS is the map most people in Almaty use, so each leg of a plan now has a "route in 2GIS" link
+and the plan has "Whole day in 2GIS". Links only (no 2GIS API key, nothing paid): drawing real
+street routes on our own map would need a 2GIS Routing API key, which is trial-only for free.
+The URL format is not documented, so it was checked by hand on 2gis.kz:
+`/almaty/directions/tab/<car|bus|pedestrian>/points/lon,lat|lon,lat`. The car tab accepts
+stopovers (used for the whole day); the public-transport tab (bus + metro) and the walking tab
+use two points (one leg). Scooter legs open the walking tab.
+
 ## 2026-12-10 — More travel modes: bus, metro, scooter, own car (Meyirzhan)
 The form now lets the user tick any of walk / bus / metro / scooter / own car / taxi (it was
 "walk + taxi" or "walk only"). Still a speed model, no routing engine — every time and price

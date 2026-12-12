@@ -15,7 +15,7 @@ const T = {
     scooterOff: "Сейчас не сезон самокатов (обычно апрель–октябрь): агент их не предложит.",
     estimate: "Цены — оценки, проверяйте перед поездкой.",
     thinking: "Агент работает…", checks: "проверки", total: "Итого ≈", totalNote: "оценка, включая дорогу",
-    start: "старт", min: "мин", source: "источник", route: "Маршрут", taxi: "Такси", gis: "2GIS",
+    start: "старт", min: "мин", source: "источник", route: "Маршрут", taxi: "Такси", gis: "2GIS", gisLeg: "маршрут в 2GIS", gisDay: "Весь день в 2GIS",
     replace: "Заменить", replaceAsk: "Чем заменить «{name}»? Например: «кафе с пловом» или «что-то в горах»",
     share: "Поделиться", telegram: "Telegram", copy: "Скопировать ссылку", copied: "Ссылка скопирована",
     save: "Сохранить", savedOk: "Сохранено", newPlan: "Новый план", calls: "Вызовы инструментов",
@@ -41,7 +41,7 @@ const T = {
     scooterOff: "Қазір самокат маусымы емес (әдетте сәуір–қазан): агент оларды ұсынбайды.",
     estimate: "Бағалар — болжам, сапар алдында тексеріңіз.",
     thinking: "Агент жұмыс істеп жатыр…", checks: "тексеру", total: "Барлығы ≈", totalNote: "болжам, жолды қоса",
-    start: "бастау", min: "мин", source: "дереккөз", route: "Бағыт", taxi: "Такси", gis: "2GIS",
+    start: "бастау", min: "мин", source: "дереккөз", route: "Бағыт", taxi: "Такси", gis: "2GIS", gisLeg: "2GIS-те бағыт", gisDay: "Бүкіл күн 2GIS-те",
     replace: "Ауыстыру", replaceAsk: "«{name}» орнына не керек? Мысалы: «палау бар кафе» немесе «таудағы бір орын»",
     share: "Бөлісу", telegram: "Telegram", copy: "Сілтемені көшіру", copied: "Сілтеме көшірілді",
     save: "Сақтау", savedOk: "Сақталды", newPlan: "Жаңа жоспар", calls: "Құралдарды шақыру",
@@ -67,7 +67,7 @@ const T = {
     scooterOff: "Not scooter season now (usually April–October): the agent will not suggest them.",
     estimate: "Prices are estimates, check before you go.",
     thinking: "The agent is working…", checks: "checks", total: "Total ≈", totalNote: "estimate incl. travel",
-    start: "start", min: "min", source: "source", route: "Route", taxi: "Taxi", gis: "2GIS",
+    start: "start", min: "min", source: "source", route: "Route", taxi: "Taxi", gis: "2GIS", gisLeg: "route in 2GIS", gisDay: "Whole day in 2GIS",
     replace: "Replace", replaceAsk: "Replace “{name}” with what? E.g. “a plov café” or “something in the mountains”",
     share: "Share", telegram: "Telegram", copy: "Copy link", copied: "Link copied",
     save: "Save", savedOk: "Saved", newPlan: "New plan", calls: "Tool calls",
@@ -240,6 +240,15 @@ function highlight(i, scroll) {
   if (scroll) document.querySelector(`.stop[data-i="${i}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" });
 }
 
+// ---------- 2GIS routes ----------
+// URL format checked by hand on 2gis.kz (Dec 2026): /directions/tab/<tab>/points/lon,lat|lon,lat|…
+// "car" accepts stopovers (whole day); "bus" (public transport, incl. metro) and "pedestrian" use 2 points.
+const GIS_TAB = { walk: "pedestrian", scooter: "pedestrian", bus: "bus", metro: "bus", car: "car", taxi: "car" };
+function gisRoute(points, mode) {
+  const pts = points.filter(Boolean).map(p => `${p.lon},${p.lat}`).join("|");
+  return `https://2gis.kz/almaty/directions/tab/${GIS_TAB[mode] || "car"}/points/${encodeURIComponent(pts)}`;
+}
+
 // ---------- links for a stop ----------
 function links(s, p) {
   if (!p) return "";
@@ -272,6 +281,12 @@ function reviewHtml(data) {
     <p style="margin:0">${esc(rv.summary)}</p>${issues ? "<ul>" + issues + "</ul>" : ""}</div>`;
 }
 
+function dayRoute(data) {
+  const pts = [start, ...(data.places || [])].filter(Boolean);
+  if (pts.length < 2) return "";
+  return `<div class="actions day-route"><a href="${gisRoute(pts, "car")}" target="_blank" rel="noopener">🗺 ${t("gisDay")}</a></div>`;
+}
+
 function render(data, request, fromLink = false) {
   current = { result: data, request };
   const it = data.itinerary, rep = data.report || {};
@@ -283,7 +298,8 @@ function render(data, request, fromLink = false) {
     const mode = MODES[s.travel_mode];
     const leg = i === 0 || !mode ? "" :
       `<div class="leg"><span class="dot" style="background:var(--m-${s.travel_mode})"></span>
-        ${mode[3]} ${mode[LI[lang]]} · ${s.travel_min} ${t("min")}${s.travel_cost_kzt ? " · ≈" + kzt(s.travel_cost_kzt) : ""}</div>`;
+        ${mode[3]} ${mode[LI[lang]]} · ${s.travel_min} ${t("min")}${s.travel_cost_kzt ? " · ≈" + kzt(s.travel_cost_kzt) : ""}
+        ${p && data.places?.[i - 1] ? `· <a class="leg-link" href="${gisRoute([data.places[i - 1], p], s.travel_mode)}" target="_blank" rel="noopener">${t("gisLeg")}</a>` : ""}</div>`;
     return `${leg}
       <div class="stop" data-i="${i}">
         <div class="n">${i + 1}</div>
@@ -308,6 +324,7 @@ function render(data, request, fromLink = false) {
     ${weatherChips(data.weather)}
     <p class="summary">${esc(it.summary)}</p>
     ${it.weather_note ? `<p class="hint">${esc(it.weather_note)}</p>` : ""}
+    ${dayRoute(data)}
     <div class="stops">${stops}</div>
     <p class="total"><b>${t("total")} ${kzt(rep.computed_cost_kzt ?? it.total_cost_kzt)}</b>
       <span class="hint"> · ${t("totalNote")}. ${t("estimate")}</span></p>

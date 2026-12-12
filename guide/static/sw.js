@@ -2,7 +2,7 @@
 // Pages and code: network first, cache as fallback. Leaflet from unpkg: cache first.
 // Map tiles are not cached by us (OSM tile policy), the browser's HTTP cache handles them.
 // The API is never cached: every plan is made fresh by the agent.
-const VERSION = "guide-v2";
+const VERSION = "guide-v3";
 const SHELL = ["/", "/static/app.css", "/static/app.js", "/static/icons/icon.svg",
                "/static/icons/icon-192.png", "/manifest.webmanifest"];
 

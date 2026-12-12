@@ -92,6 +92,9 @@ textarea { min-height: 84px; resize: vertical; }
 .stops { margin-top: 10px; }
 .leg { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--muted); padding: 4px 0 4px 15px;
        border-left: 2px dashed var(--line); margin-left: 13px; }
+.leg-link { color: var(--accent); text-decoration: none; }
+.leg-link:hover { text-decoration: underline; }
+.day-route { margin: 12px 0 2px; }
 .stop { display: grid; grid-template-columns: 30px 1fr; gap: 12px; padding: 12px; border-radius: 14px; cursor: pointer;
         transition: background .15s; }
 .stop:hover, .stop.hot { background: var(--accent-soft); }
