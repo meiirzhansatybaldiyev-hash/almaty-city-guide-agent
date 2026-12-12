@@ -1,0 +1,58 @@
+{
+  "request": {
+    "text": "Хочу провести день в Алматы: музей, Кок-Тобе и казахская кухня. Если пойдёт дождь, на время прогулки хочу найти культурное место в помещении.",
+    "date": "2026-12-19",
+    "start_time": "10:00",
+    "end_time": "18:00",
+    "budget_kzt": 25000,
+    "interests": [
+      "museums",
+      "food"
+    ]
+  },
+  "itinerary": {
+    "title": "Пример · музей, Кок-Тобе и обед",
+    "summary": "Учебный маршрут для проверки «Плана Б». Попробуйте заменить прогулку на Кок-Тобе при дожде.",
+    "total_cost_kzt": 15500,
+    "stops": [
+      {
+        "place_id": "way/444574821",
+        "name": "Центральный Государственный музей Казахстана",
+        "arrive": "10:00",
+        "leave": "12:00",
+        "travel_mode": "start",
+        "travel_min": 0,
+        "travel_cost_kzt": 0,
+        "est_cost_kzt": 1500,
+        "why": "Начать день с истории Казахстана.",
+        "source_url": "https://www.openstreetmap.org/way/444574821"
+      },
+      {
+        "place_id": "way/51155893",
+        "name": "Канатная дорога на Кок-Тобе",
+        "arrive": "13:00",
+        "leave": "15:00",
+        "travel_mode": "walk",
+        "travel_min": 18,
+        "travel_cost_kzt": 0,
+        "est_cost_kzt": 6000,
+        "why": "Подняться на Кок-Тобе и посмотреть на город.",
+        "source_url": "https://www.openstreetmap.org/way/51155893"
+      },
+      {
+        "place_id": "node/2966093153",
+        "name": "Navat",
+        "arrive": "16:15",
+        "leave": "17:30",
+        "travel_mode": "taxi",
+        "travel_min": 13,
+        "travel_cost_kzt": 1000,
+        "est_cost_kzt": 7000,
+        "why": "Поесть после прогулки.",
+        "source_url": "https://www.openstreetmap.org/node/2966093153"
+      }
+    ]
+  },
+  "stop_index": 2,
+  "reason": "rain"
+}

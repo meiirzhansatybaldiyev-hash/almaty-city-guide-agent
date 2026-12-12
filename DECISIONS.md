@@ -2,6 +2,48 @@
 
 Format: date — decision — why — (who). Add entries where the agent was wrong and how we noticed.
 
+## 2026-12-12 — Use Gemini for Plan B (Amantaeva Aruzhan)
+
+Plan B now uses Gemini 3.5 Flash-Lite and the project's existing `GEMINI_API_KEY`.
+It sends one structured request using the shared Gemini adapter and returns quota
+errors promptly. The server still verifies the selected ID against the checked
+shortlist. The planner and critic retain their own model setting.
+
+## 2026-12-12 — Use Grok for the Plan B selection (Amantaeva Aruzhan)
+
+Plan B now uses the xAI Chat Completions API with `XAI_API_KEY` and Grok 4.3 by
+default. The request limits the model to verified candidate IDs via a structured
+response schema. Python checks the selected ID and serves the catalogue facts.
+The app reports missing credentials, authorization errors and quota separately.
+
+## 2026-12-10 — Use Codex for the Plan B selection (Amantaeva Aruzhan)
+
+Plan B uses Codex through the Responses API when an OpenAI key is configured. It also supports
+the installed Codex CLI with the server user's sign-in. Python sends the checked candidates
+and a JSON schema limited to their IDs. The CLI runs in an ephemeral session with the shell,
+web search and connectors disabled. Python validates the returned ID and explanation before
+returning a recommendation. The web example and the CLI saved-route mode exercise this
+workflow independently of the Claude planner.
+
+Plan B uses the shared estimates for the chosen transport modes. The app applies its
+existing access code and rate limit to replacement requests.
+
+## 2026-12-10 — Third agent: Plan B for a disrupted stop (Amantaeva Aruzhan)
+
+The planner makes a day itinerary and the critic reviews its quality. Plan B helps when a
+specific stop needs changing. Keeping its time slot lets visitors reuse the rest of the route.
+Python filters the catalogue by hours, reason, typical visit length, transfer gaps, budget and
+coverage of selected interests. The forecast check covers the replacement's full visit. The
+agent chooses from up to 12 verified candidates using the visitor's preferences and submits
+an ID and explanation. The server supplies the timing, price estimates and source link.
+
+The replacement cost uses catalogue prices and the existing travel model. Only the transfers
+touching the replacement are recalculated. A first-stop transfer is checked when the request
+includes a start point. A budget replacement must lower the estimated cost of the day, including
+those transfers. If the shortlist is empty, the application reports that outcome without calling
+Claude. The existing evaluation rubric still measures the planner. Offline Plan B tests cover
+the shortlist, selection, API and CLI.
+
 ## 2026-11 — First prototype: Gemini notebook, n8n idea (history)
 The proposal named an n8n AI Agent; the first working code was `notebooks/prototype_gemini.ipynb`:
 one Gemini call with 5 places hard-coded in the prompt, no tools, no evaluation.

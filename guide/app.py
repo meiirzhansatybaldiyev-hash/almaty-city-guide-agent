@@ -17,6 +17,7 @@ import queue
 import threading
 import time
 from collections import defaultdict, deque
+from dataclasses import asdict
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -25,9 +26,11 @@ from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from .agent import plan_day
+from .agent import AgentResult, plan_day
+from .backup import BackupRequest, find_backup
 from .models import Itinerary, TripRequest
-from .places import default_corpus
+from .places import DATA, default_corpus
+from .validator import validate
 
 load_dotenv()
 STATIC = Path(__file__).parent / "static"
@@ -127,6 +130,30 @@ def _result_json(res) -> dict:
 
 def _edit_dict(edit: Edit | None) -> dict | None:
     return edit.model_dump() if edit else None
+
+
+@app.get("/api/backup/example")
+def api_backup_example() -> dict:
+    """Load a fixed route for trying Plan B independently from the planner."""
+    spec = BackupRequest.model_validate_json((DATA / "backup_example.json").read_bytes())
+    report = validate(spec.itinerary, spec.request, default_corpus(), {})
+    return {
+        "request": spec.request.model_dump(mode="json"),
+        "stop_index": spec.stop_index,
+        "reason": spec.reason,
+        "plan": _result_json(AgentResult(spec.itinerary, report)),
+    }
+
+
+@app.post("/api/backup")
+def api_backup(spec: BackupRequest, request: Request,
+               x_access_code: str | None = Header(None)) -> dict:
+    """Find a verified replacement for one stop in a previously generated plan."""
+    _guard(request, x_access_code)
+    result = find_backup(spec)
+    if result.status == "invalid_plan":
+        raise HTTPException(422, "Use a stop from a plan with catalogue IDs and valid times.")
+    return asdict(result)
 
 
 @app.post("/api/plan")

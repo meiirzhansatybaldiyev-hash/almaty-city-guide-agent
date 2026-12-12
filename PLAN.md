@@ -53,6 +53,14 @@ request → planner agent (tools) → validator ─┬─ errors → planner fix
                                                         └─ revise → planner revises → validator → keep if not worse
 ```
 
+**Third agent: Plan B** (`guide/backup.py`, available after a plan is generated). The visitor
+selects one stop and a reason: closure, rain, or cost. Python builds a shortlist from the
+catalogue. It checks the entire visit slot, both adjacent transfers, the day's estimated
+budget and the original plan's coverage of selected interests. Gemini receives the shortlist
+and selects the option that fits the visitor's free-text request. Python verifies the
+selected ID and returns a separate suggestion for the same time slot. A bundled example and the
+CLI's saved-route mode allow the third agent to run independently from the planner.
+
 ## 4. Evaluation (how we measure that it works)
 
 - `eval/cases.json`: 12+ fixed requests with machine-checkable constraints
@@ -111,6 +119,7 @@ Stretch:
 | Data: corpus, curated prices, opening hours, travel model | `scripts/`, `data/`, `guide/places.py`, `guide/opening_hours.py`, `guide/geo.py`, `guide/weather.py` | Satybaldiyev Meyirzhan |
 | Second agent (critic), pairwise judge | `guide/critic.py`, `eval/judge.py` | Satybaldiyev Meyirzhan |
 | Web UI, validator, evaluation and report | `guide/app.py`, `guide/static/`, `guide/validator.py`, `eval/` | Amantaeva Aruzhan |
+| Third agent (Plan B), UI and CLI integration | `guide/backup.py`, `guide/backup_gemini.py`, `guide/app.py`, `guide/static/`, `guide/__main__.py` | Amantaeva Aruzhan |
 
 ## 9. Risks
 

@@ -108,6 +108,8 @@ textarea { min-height: 84px; resize: vertical; }
 .msg { font-size: 13px; margin: 3px 0; } .err { color: var(--bad); } .wrn { color: var(--warn); }
 .review { background: var(--accent-soft); border-radius: 12px; padding: 12px 14px; margin: 14px 0; }
 .review h3 { margin: 0 0 4px; font-size: 15px; }
+.backup .row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.backup select { width: 100%; }
 .tips { padding-left: 18px; }
 .share { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 .share .btn { width: auto; margin: 0; padding: 8px 14px; font-size: 13.5px; }
@@ -123,7 +125,7 @@ details { margin-top: 14px; font-size: 13px; color: var(--muted); } pre { white-
 @media (max-width: 900px) {
   header { padding: 14px 16px 4px; }
   header p { display: none; }
-  main { grid-template-columns: 1fr; padding: 10px 14px 90px; gap: 14px; }
+  main { grid-template-columns: minmax(0, 1fr); padding: 10px 14px 90px; gap: 14px; }
   form.card { position: static; }
   .mobile-only { display: inline-flex; }
   /* on a phone: plan first, map behind a button */
@@ -132,4 +134,8 @@ details { margin-top: 14px; font-size: 13px; color: var(--muted); } pre { white-
   section.out { display: flex; flex-direction: column; }
   #result { order: -1; margin-top: 0; }
   #progress { order: -2; margin-top: 0; margin-bottom: 14px; }
+}
+
+@media (max-width: 480px) {
+  form.card > .row, .backup .row { grid-template-columns: minmax(0, 1fr); }
 }

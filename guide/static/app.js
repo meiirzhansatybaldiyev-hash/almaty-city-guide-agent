@@ -117,6 +117,28 @@ const PRESETS = [
 ];
 const DEFAULT_MODES = ["walk", "bus", "metro", "taxi"];
 const LI = { ru: 0, kk: 1, en: 2 };
+const BACKUP = {
+  backupExample: ["Открыть пример для «Плана Б»", "«Б жоспары» мысалын ашу", "Open the Plan B example"],
+  backupTitle: ["План Б", "Б жоспары", "Plan B"],
+  backupStop: ["Остановка", "Аялдама", "Stop"],
+  backupReason: ["Причина", "Себеп", "Reason"],
+  closed: ["Место закрылось", "Орын жабық", "The place is closed"],
+  rain: ["Нужно место в помещении", "Ғимарат ішіндегі орын керек", "Find somewhere indoors"],
+  budget: ["Нужно снизить расходы", "Шығынды азайту керек", "Reduce spending"],
+  backupGo: ["Подобрать замену", "Баламасын табу", "Find a replacement"],
+  backupThinking: ["Gemini подбирает замену…", "Gemini балама іздеуде…", "Gemini is choosing a replacement…"],
+  no_options: ["Подходящей замены в каталоге нет.", "Каталогта лайықты балама жоқ.", "No suitable replacement in the catalogue."],
+  backupError: ["Gemini не смог выбрать замену.", "Gemini балама таңдай алмады.", "Gemini could not choose a replacement."],
+  gemini_auth: ["Проверьте ключ Gemini и доступ к модели.", "Gemini кілті мен модельге қолжетімділікті тексеріңіз.", "Check your Gemini key and model access."],
+  gemini_missing: ["Настройте GEMINI_API_KEY на сервере.", "Серверде GEMINI_API_KEY орнатыңыз.", "Set GEMINI_API_KEY on the server."],
+  gemini_rate: ["Лимит Gemini исчерпан. Попробуйте после его сброса.", "Gemini сұрау шегі таусылды. Қалпына келген соң қайталап көріңіз.", "Gemini quota reached. Try again when it resets."],
+  gemini_timeout: ["Gemini не ответил вовремя.", "Gemini уақытында жауап бермеді.", "Gemini did not respond in time."],
+  backupVisit: ["Визит", "Бару", "Visit"],
+  backupSavings: ["Экономия", "Үнем", "Savings"],
+  backupBefore: ["До замены", "Балама орынға дейін", "To the replacement"],
+  backupAfter: ["До следующей остановки", "Келесі аялдамаға дейін", "To the next stop"],
+  backupHours: ["Часы по каталогу", "Каталогтағы жұмыс уақыты", "Catalogue hours"],
+};
 
 // ---------- state ----------
 let lang = localStorage.lang || "ru";
@@ -124,7 +146,7 @@ let start = null;            // {lat, lon} from geolocation
 let lastRequest = null;      // TripRequest sent last time
 let current = null;          // {request, result} on screen
 const $ = (s, el = document) => el.querySelector(s);
-const t = k => T[lang][k] ?? T.ru[k] ?? k;
+const t = k => T[lang][k] ?? T.ru[k] ?? BACKUP[k]?.[LI[lang]] ?? k;
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const kzt = n => Math.round(n || 0).toLocaleString("ru-RU") + " ₸";
 const f = $("#f");
@@ -163,7 +185,7 @@ function applyLang() {
   buildChips();
   budgetOut();
   renderHistory();
-  if (current) render(current.result, current.request);
+  if (current) render(current.result, current.request, current.fromLink, current.backupDefaults);
 }
 
 function budgetOut() {
@@ -272,8 +294,8 @@ function reviewHtml(data) {
     <p style="margin:0">${esc(rv.summary)}</p>${issues ? "<ul>" + issues + "</ul>" : ""}</div>`;
 }
 
-function render(data, request, fromLink = false) {
-  current = { result: data, request };
+function render(data, request, fromLink = false, backupDefaults = null) {
+  current = { result: data, request, fromLink, backupDefaults };
   const it = data.itinerary, rep = data.report || {};
   const el = $("#result");
   el.classList.remove("hidden");
@@ -329,7 +351,97 @@ function render(data, request, fromLink = false) {
   $("#shareBtn").onclick = () => share(false);
   $("#tgBtn").onclick = () => share(true);
   $("#saveBtn").onclick = e => { savePlan(); e.target.textContent = "★ " + t("savedOk"); };
+  if (request && it.stops.length) addBackup(el, it, request, backupDefaults);
   drawMap(it, data.places);
+}
+
+function addBackup(el, itinerary, request, defaults) {
+  el.insertAdjacentHTML("beforeend", `
+    <form class="review backup" aria-labelledby="backup-title">
+      <h3 id="backup-title">${t("backupTitle")}</h3>
+      <div class="row">
+        <label>${t("backupStop")}
+          <select name="stop_index">${itinerary.stops.map((stop, i) =>
+            `<option value="${i + 1}">${esc(stop.arrive)} · ${esc(stop.name)}</option>`).join("")}
+          </select>
+        </label>
+        <label>${t("backupReason")}
+          <select name="reason">${["closed", "rain", "budget"].map(reason =>
+            `<option value="${reason}">${BACKUP[reason][LI[lang]]}</option>`).join("")}
+          </select>
+        </label>
+      </div>
+      <button class="btn" type="submit">${t("backupGo")}</button>
+      <p class="hint" role="status"></p>
+      <div aria-live="polite"></div>
+    </form>`);
+  const form = $(".backup", el);
+  const { stop_index: stop, reason } = form.elements;
+  const button = $("button", form), status = $("[role=status]", form), output = $("[aria-live]", form);
+  stop.value = defaults?.stop_index ?? 1;
+  reason.value = defaults?.reason ?? "closed";
+  form.addEventListener("change", () => { status.textContent = ""; output.replaceChildren(); });
+  form.addEventListener("submit", async e => {
+    e.preventDefault();
+    button.disabled = stop.disabled = reason.disabled = true;
+    status.textContent = t("backupThinking");
+    output.replaceChildren();
+    try {
+      const body = { request: { ...request, lang }, itinerary, stop_index: Number(stop.value), reason: reason.value };
+      const response = await fetch("/api/backup", {
+        method: "POST", headers: requestHeaders(), body: JSON.stringify(body),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(typeof data.detail === "string" ? data.detail : response.statusText);
+      if (data.status === "found") {
+        output.innerHTML = backupHtml(data.replacement);
+        status.textContent = "";
+      } else {
+        const key = data.status === "no_options" ? data.status : data.error;
+        status.textContent = Object.hasOwn(BACKUP, key) ? t(key) : t("backupError");
+      }
+    } catch (error) {
+      status.textContent = `${t("error")}: ${error.message}`;
+    } finally { button.disabled = stop.disabled = reason.disabled = false; }
+  });
+}
+
+function backupHtml(option) {
+  const transfer = (label, leg) => leg
+    ? `<p class="hint">${t(label)} · ${esc(MODES[leg.mode]?.[LI[lang]] ?? leg.mode)}
+        ${esc(leg.minutes)} ${t("min")}${leg.est_cost_kzt ? " · ≈" + kzt(leg.est_cost_kzt) : ""}</p>`
+    : "";
+  const savings = option.est_savings_kzt > 0 ? ` · ${t("backupSavings")} ≈${kzt(option.est_savings_kzt)}` : "";
+  return `<h3>${esc(option.arrive)}–${esc(option.leave)} · ${esc(option.name)}</h3>
+    <p>${esc(option.why)}</p>
+    <p>${t("backupVisit")} ≈${kzt(option.est_cost_kzt)} · ${t("total")} ${kzt(option.est_total_kzt)}${savings}</p>
+    ${transfer("backupBefore", option.inbound)}
+    ${transfer("backupAfter", option.outbound)}
+    <p class="hint">${t("backupHours")} · ${esc(option.hours_on_trip_day)} ·
+      <a href="${esc(option.source_url)}" target="_blank" rel="noopener">OpenStreetMap</a></p>
+    <p class="hint">${t("estimate")}</p>`;
+}
+
+function requestHeaders() {
+  const headers = { "Content-Type": "application/json" };
+  if (f.code.value) { headers["X-Access-Code"] = f.code.value; localStorage.code = f.code.value; }
+  return headers;
+}
+
+async function openBackupExample() {
+  const status = $("#status"), go = $("#go"), example = $("#backupExample");
+  go.disabled = example.disabled = true;
+  try {
+    const response = await fetch("/api/backup/example");
+    if (!response.ok) throw new Error(response.statusText);
+    const data = await response.json();
+    $("#progress").classList.add("hidden");
+    render(data.plan, data.request, false, { stop_index: data.stop_index, reason: data.reason });
+    status.textContent = "";
+    if (innerWidth <= 900) $("#result").scrollIntoView({ behavior: "smooth" });
+  } catch (error) {
+    status.textContent = `${t("error")}: ${error.message}`;
+  } finally { go.disabled = example.disabled = false; }
 }
 
 // ---------- agent run (streamed) ----------
@@ -358,16 +470,14 @@ function addStep(e) {
 }
 
 async function run(body) {
-  const btn = $("#go"), status = $("#status");
-  btn.disabled = true; status.textContent = t("thinking");
+  const btn = $("#go"), example = $("#backupExample"), status = $("#status");
+  btn.disabled = example.disabled = true; status.textContent = t("thinking");
   $("#progress").classList.remove("hidden");
   $("#progress ol").innerHTML = "";
   $("#result").classList.add("hidden");
   if (innerWidth <= 900) $("#progress").scrollIntoView({ behavior: "smooth" });
-  const headers = { "Content-Type": "application/json" };
-  if (f.code.value) { headers["X-Access-Code"] = f.code.value; localStorage.code = f.code.value; }
   try {
-    const r = await fetch("/api/plan/stream", { method: "POST", headers, body: JSON.stringify(body) });
+    const r = await fetch("/api/plan/stream", { method: "POST", headers: requestHeaders(), body: JSON.stringify(body) });
     if (!r.ok) {
       const d = await r.json().catch(() => ({}));
       throw new Error(d.detail || `${r.status} ${r.statusText}`);
@@ -398,7 +508,7 @@ async function run(body) {
   } catch (err) {
     status.textContent = `${t("error")}: ${err.message}`;
     $("#progress li.now .ic")?.replaceChildren("✗");
-  } finally { btn.disabled = false; }
+  } finally { btn.disabled = example.disabled = false; }
 }
 
 function replaceStop(i) {
@@ -473,6 +583,7 @@ async function loadFromHash() {
 
 // ---------- events ----------
 f.addEventListener("submit", e => { e.preventDefault(); run({ request: readRequest(), critic: f.critic.checked }); });
+$("#backupExample").addEventListener("click", openBackupExample);
 f.budget_kzt.addEventListener("input", budgetOut);
 f.date.addEventListener("change", scooterHint);
 $("#transport").addEventListener("change", scooterHint);
