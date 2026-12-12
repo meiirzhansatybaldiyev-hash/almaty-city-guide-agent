@@ -204,7 +204,7 @@ def plan_day(
                 if done and critic and not reviewed and not result.report.errors:
                     reviewed = True
                     emit({"stage": "critic"})
-                    feedback = _run_critic(req, ctx, client, result, emit)
+                    feedback = _run_critic(req, ctx, client, result, emit, model)
                     if feedback:
                         emit({"stage": "revise", "review": result.review})
                         best = (result.itinerary, result.report)
@@ -239,9 +239,9 @@ def plan_day(
 
 
 def _run_critic(req: TripRequest, ctx: ToolContext, client: Any, result: AgentResult,
-                emit: Callable[[dict], None] = lambda e: None) -> str | None:
+                emit: Callable[[dict], None] = lambda e: None, model: str | None = None) -> str | None:
     """Run the critic on the accepted plan. Returns feedback for the planner, or None if approved."""
-    cr = critic_mod.review_plan(req, result.itinerary, client, ctx,
+    cr = critic_mod.review_plan(req, result.itinerary, client, ctx, model=os.getenv("GUIDE_CRITIC_MODEL") or model,
                                 validator_report=result.report.to_dict(), on_event=emit)
     result.review, result.critic_trace, result.critic_usage = cr.review, cr.trace, cr.usage
     for k in USAGE_FIELDS:

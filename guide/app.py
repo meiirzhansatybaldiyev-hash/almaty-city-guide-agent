@@ -5,17 +5,24 @@ Endpoints
   POST /api/plan/stream     → NDJSON: one line per agent step, then {"type": "result", ...}
   GET  /manifest.webmanifest, /sw.js → PWA (installable on a phone)
 
+  POST /api/shift           → move the whole day earlier/later and re-check it (no LLM call)
+  GET  /api/demo            → ready-made example plans (data/demo.json) for when the API is down
+
 Public deployment: set GUIDE_ACCESS_CODE to require a code, and GUIDE_RATE_LIMIT (plans per
 IP per hour, default 20) so a public link cannot spend the API key without limit.
+GUIDE_BACKUP_MODELS (comma-separated) are tried in order when the main model's quota is used up.
+Identical requests are answered from an in-memory cache for GUIDE_CACHE_HOURS (default 6).
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import queue
 import threading
 import time
+from datetime import time as dt_time
 from collections import defaultdict, deque
 from pathlib import Path
 
@@ -25,9 +32,11 @@ from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from .agent import plan_day
-from .models import Itinerary, TripRequest
+from . import validator
+from .agent import DEFAULT_MODEL, plan_day
+from .models import Itinerary, TripRequest, hhmm_to_time, minutes
 from .places import default_corpus
+from .weather import get_weather
 
 load_dotenv()
 STATIC = Path(__file__).parent / "static"
@@ -35,6 +44,9 @@ app = FastAPI(title="Almaty City Guide Agent")
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
 _hits: dict[str, deque] = defaultdict(deque)
+_cache: dict[str, tuple[float, dict]] = {}  # request hash → (time, result json)
+CACHE_MAX = 100
+DEMO = Path(__file__).parent.parent / "data" / "demo.json"
 
 
 class Edit(BaseModel):
@@ -47,6 +59,12 @@ class PlanBody(BaseModel):
     request: TripRequest
     critic: bool = False
     edit: Edit | None = None
+
+
+class ShiftBody(BaseModel):
+    request: TripRequest
+    itinerary: Itinerary
+    minutes: int  # + later, - earlier
 
 
 @app.get("/")
@@ -109,9 +127,12 @@ def _error(exc: Exception) -> tuple[int, str] | None:
 
 
 def _result_json(res) -> dict:
-    out = res.to_dict()
+    return _with_places(res.to_dict(), res.itinerary)
+
+
+def _with_places(out: dict, it: Itinerary) -> dict:
     corpus = default_corpus()
-    stops = res.itinerary.stops
+    stops = it.stops
     out["points"] = [  # coordinates for the map
         {"name": s.name, "lat": corpus[s.place_id].lat, "lon": corpus[s.place_id].lon}
         for s in stops if s.place_id in corpus
@@ -125,6 +146,63 @@ def _result_json(res) -> dict:
     return out
 
 
+def models() -> list[str]:
+    """Main model, then backups for when its daily quota is used up."""
+    main = os.getenv("GUIDE_MODEL", DEFAULT_MODEL)
+    backups = [m.strip() for m in os.getenv("GUIDE_BACKUP_MODELS", "").split(",") if m.strip()]
+    return [main, *[m for m in backups if m != main]]
+
+
+def _quota_or_overload(exc: Exception) -> bool:
+    """Errors where another model may still work: quota used up, model overloaded or missing."""
+    from .gemini_client import GeminiError
+
+    status = getattr(exc, "status_code", None)
+    return isinstance(exc, GeminiError) and status in (404, 429, 500, 503) or status in (429, 529)
+
+
+def plan_with_backups(body: PlanBody, emit) -> dict:
+    """Runs the agent; on quota/overload errors tries the next model. Returns result json."""
+    names = models()
+    for i, model in enumerate(names):
+        try:
+            res = plan_day(body.request, critic=body.critic, on_event=emit, edit=_edit_dict(body.edit),
+                           model=model)
+        except Exception as exc:  # noqa: BLE001
+            if i + 1 < len(names) and _quota_or_overload(exc):
+                emit({"stage": "backup", "model": names[i + 1]})
+                continue
+            raise
+        if res.itinerary is None:
+            raise RuntimeError(res.error or "No plan")
+        out = _result_json(res)
+        out["model"] = model
+        return out
+    raise RuntimeError("No model")
+
+
+def cache_key(body: PlanBody) -> str | None:
+    if body.edit:  # edits depend on the user's wish and the old plan: not worth caching
+        return None
+    raw = json.dumps([body.request.model_dump(mode="json"), body.critic], sort_keys=True, ensure_ascii=False)
+    return hashlib.sha256(raw.encode()).hexdigest()
+
+
+def cache_get(key: str | None) -> dict | None:
+    hit = _cache.get(key) if key else None
+    if hit and time.time() - hit[0] < float(os.getenv("GUIDE_CACHE_HOURS", "6")) * 3600:
+        return hit[1]
+    return None
+
+
+def cache_put(key: str | None, result: dict) -> None:
+    if not key:
+        return
+    if len(_cache) >= CACHE_MAX:
+        _cache.pop(min(_cache, key=lambda k: _cache[k][0]))
+    _cache[key] = (time.time(), result)
+
+
 def _edit_dict(edit: Edit | None) -> dict | None:
     return edit.model_dump() if edit else None
 
@@ -134,16 +212,21 @@ def api_plan(req: TripRequest, request: Request, critic: bool = False,
              x_access_code: str | None = Header(None)) -> dict:
     """POST /api/plan?critic=true runs the second (critic) agent after the planner."""
     _guard(request, x_access_code)
+    body = PlanBody(request=req, critic=critic)
+    key = cache_key(body)
+    if (hit := cache_get(key)) is not None:
+        return {**hit, "cached": True}
     try:
-        res = plan_day(req, critic=critic)
+        out = plan_with_backups(body, lambda e: None)
+    except RuntimeError as exc:
+        raise HTTPException(502, str(exc))
     except Exception as exc:  # noqa: BLE001 — mapped below, re-raised if unknown
         mapped = _error(exc)
         if not mapped:
             raise
         raise HTTPException(*mapped)
-    if res.itinerary is None:
-        raise HTTPException(502, res.error or "No plan")
-    return _result_json(res)
+    cache_put(key, out)
+    return out
 
 
 @app.post("/api/plan/stream")
@@ -152,15 +235,20 @@ def api_plan_stream(body: PlanBody, request: Request,
     """Runs the agent in a thread and streams its steps as NDJSON lines."""
     _guard(request, x_access_code)
     q: queue.Queue = queue.Queue()
+    key = cache_key(body)
 
     def work() -> None:
+        if (hit := cache_get(key)) is not None:
+            q.put({"type": "step", "stage": "cached"})
+            q.put({"type": "result", **hit, "cached": True})
+            q.put(None)
+            return
         try:
-            res = plan_day(body.request, critic=body.critic, on_event=lambda e: q.put({"type": "step", **e}),
-                           edit=_edit_dict(body.edit))
-            if res.itinerary is None:
-                q.put({"type": "error", "status": 502, "detail": res.error or "No plan"})
-            else:
-                q.put({"type": "result", **_result_json(res)})
+            out = plan_with_backups(body, lambda e: q.put({"type": "step", **e}))
+            cache_put(key, out)
+            q.put({"type": "result", **out})
+        except RuntimeError as exc:
+            q.put({"type": "error", "status": 502, "detail": str(exc)})
         except Exception as exc:  # noqa: BLE001
             status, detail = _error(exc) or (500, f"{type(exc).__name__}: {exc}")
             q.put({"type": "error", "status": status, "detail": detail})
@@ -174,3 +262,37 @@ def api_plan_stream(body: PlanBody, request: Request,
 
     return StreamingResponse(lines(), media_type="application/x-ndjson",
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+@app.get("/api/demo")
+def demo() -> list:
+    """Example plans made in advance (scripts/make_demo.py), shown when the live agent can't run."""
+    return json.loads(DEMO.read_text(encoding="utf-8")) if DEMO.exists() else []
+
+
+def _shift(hhmm: str | dt_time, delta: int) -> str:
+    m = (minutes(hhmm) if isinstance(hhmm, dt_time) else minutes(hhmm_to_time(hhmm))) + delta
+    if not 0 <= m < 24 * 60:
+        raise HTTPException(400, "Сдвиг выходит за пределы дня / shift leaves the day.")
+    return f"{m // 60:02d}:{m % 60:02d}"
+
+
+@app.post("/api/shift")
+def api_shift(body: ShiftBody) -> dict:
+    """Moves every stop (and the day window) by N minutes and re-runs the validator.
+    No LLM call, so no access code: opening hours and weather are checked again for the new times."""
+    if abs(body.minutes) > 6 * 60:
+        raise HTTPException(400, "Too big a shift.")
+    req = body.request.model_copy(update={
+        "start_time": hhmm_to_time(_shift(body.request.start_time, body.minutes)),
+        "end_time": hhmm_to_time(_shift(body.request.end_time, body.minutes))})
+    stops = [s.model_copy(update={"arrive": _shift(s.arrive, body.minutes), "leave": _shift(s.leave, body.minutes)})
+             for s in body.itinerary.stops]
+    it = body.itinerary.model_copy(update={"stops": stops})
+    try:
+        weather = get_weather(req.date)
+    except Exception:  # noqa: BLE001 — weather is optional for the re-check
+        weather = {"hourly": []}
+    report = validator.validate(it, req, default_corpus(), weather)
+    out = {"itinerary": it.model_dump(), "report": report.to_dict(), "weather": weather}
+    return {**_with_places(out, it), "request": req.model_dump(mode="json")}
