@@ -1,3 +1,4 @@
+from dataclasses import replace
 from datetime import time
 
 from guide.models import Itinerary, Stop, TripRequest
@@ -124,3 +125,19 @@ def test_mode_not_allowed_by_user_is_an_error_and_cost_uses_the_mode():
 def test_legacy_transport_values_still_work():
     assert req(transport="any").transport == ["walk", "bus", "metro", "taxi"]
     assert req(transport="walk").walk_only
+
+
+def test_kids_interest_needs_a_kid_place():
+    c = corpus()
+    r = validate(good_plan(), req(interests=["kids"]), c, dry_weather(SATURDAY))
+    assert r.checks["interests"] is False  # museum, cafe, Kok-Tobe: none is a kid place
+    c = {**c, "node/4": replace(c["node/4"], kid_friendly=True)}  # as curated.json marks the real Kok-Tobe
+    r = validate(good_plan(), req(interests=["kids"]), c, dry_weather(SATURDAY))
+    assert r.checks["interests"] is True
+
+
+def test_curated_indoor_kid_places():
+    from guide.places import default_corpus
+
+    kid = {p.name: p for p in default_corpus().values() if p.name in ("Дельфинарий", "Музей Мороженого")}
+    assert len(kid) == 2 and all(p.indoor and p.kid_friendly for p in kid.values())

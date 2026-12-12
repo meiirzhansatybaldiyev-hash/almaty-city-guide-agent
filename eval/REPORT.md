@@ -136,3 +136,19 @@ What the critic actually did:
   plan is which, but it may share the planner's taste. We also saw position bias (B, B), which is
   why each pair is judged in both orders.
 - Gemini Flash-Lite results are not comparable with the Claude results above: a much smaller model.
+
+
+## Update 2026-12-13 — kids in winter (Gemini 3.1 Flash-Lite)
+A live user got "No plan after 16 turns" for a request with children: `kid_friendly` search hid every
+cafe and mall. After the fix (see `DECISIONS.md`) we added the case `kids-indoor-cafe` and re-ran it
+with the old `kids` case, agent vs baseline, on `gemini-3.1-flash-lite`
+(`eval/results/20261213-010732.json`):
+
+| case | agent | baseline |
+|---|---|---|
+| kids-indoor-cafe | plan, all 9 checks pass (2 museums incl. Музей Мороженого, a café) | invented places |
+| kids | plan, fails "interests": three museums and a restaurant, nothing for children | invented places |
+
+Overall on these two cases: agent 94 %, baseline 72 %. The agent no longer runs out of turns, but a
+small model still sometimes forgets the children; the validator catches that and says so in the UI.
+Two cases on one run: an illustration, not a measurement. The 12-case tables above are unchanged.

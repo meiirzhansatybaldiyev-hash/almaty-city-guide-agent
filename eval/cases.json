@@ -10,5 +10,6 @@
   {"id": "shopping-food", "days_ahead": 3, "text": "Хочу на Зелёный базар за сувенирами, потом торговый центр и вкусно поесть.", "start_time": "10:00", "end_time": "19:00", "budget_kzt": 30000, "interests": ["shopping", "food"]},
   {"id": "english-business", "days_ahead": 7, "text": "Business traveller with a free afternoon. Something iconic, not too far, back by 7pm.", "start_time": "13:00", "end_time": "19:00", "budget_kzt": 20000, "interests": ["culture"]},
   {"id": "nature-full-day", "days_ahead": 8, "text": "Целый день на природе, парки и смотровые площадки.", "start_time": "09:00", "end_time": "20:00", "budget_kzt": 25000, "interests": ["nature", "mountains"]},
-  {"id": "far-date", "days_ahead": 40, "text": "Приезжаю через месяц, хочу классический день туриста.", "start_time": "10:00", "end_time": "20:00", "budget_kzt": 30000, "interests": ["history", "food", "mountains"]}
+  {"id": "far-date", "days_ahead": 40, "text": "Приезжаю через месяц, хочу классический день туриста.", "start_time": "10:00", "end_time": "20:00", "budget_kzt": 30000, "interests": ["history", "food", "mountains"]},
+  {"id": "kids-indoor-cafe", "days_ahead": 5, "text": "С детьми 6 и 9 лет, хотим в тепле: что-то интересное детям и кафе, где можно пообедать с детьми. Ходить много не хотим.", "start_time": "10:00", "end_time": "18:00", "budget_kzt": 30000, "interests": ["kids", "food"], "with_kids": true}
 ]
