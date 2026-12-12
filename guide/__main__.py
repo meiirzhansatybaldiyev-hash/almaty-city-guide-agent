@@ -13,7 +13,7 @@ from pydantic import ValidationError
 
 from .agent import plan_day
 from .backup import BackupRequest, find_backup
-from .backup_codex import CODEX_ERRORS
+from .backup_grok import GROK_ERRORS
 from .models import TripRequest
 
 
@@ -24,7 +24,7 @@ def print_backup(backup: dict) -> None:
         message = {
             "no_options": "No replacement fits the current time slot and constraints.",
             "invalid_plan": "Choose an existing stop from a plan with valid times and place IDs.",
-            "unavailable": CODEX_ERRORS.get(backup.get("error"), "Codex could not select a replacement."),
+            "unavailable": GROK_ERRORS.get(backup.get("error"), "Grok could not select a replacement."),
         }[backup["status"]]
         print(f"\nPlan B for stop {number} — {message}")
         return

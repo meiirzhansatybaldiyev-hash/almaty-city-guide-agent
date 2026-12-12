@@ -10,7 +10,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from . import geo, opening_hours
-from .backup_codex import CodexSelectionError, select_with_codex
+from .backup_grok import GrokSelectionError, select_with_grok
 from .models import INTEREST_CATEGORIES, Itinerary, Mode, TripRequest, minutes
 from .places import Place, default_corpus
 from .validator import RAIN_THRESHOLD
@@ -255,7 +255,7 @@ def find_backup(
     corpus: dict[str, Place] | None = None,
     weather: dict | None = None,
 ) -> BackupResult:
-    """Check the short list locally, then let Codex choose using the visitor's preferences."""
+    """Check the short list locally, then let Grok choose using the visitor's preferences."""
     result = BackupResult("invalid_plan", spec.stop_index, spec.reason)
     if spec.stop_index > len(spec.itinerary.stops):
         return result
@@ -297,16 +297,16 @@ def find_backup(
     result.trace.append({"step": "search_places", "option_ids": list(by_id)})
     result.status = "unavailable"
     try:
-        raw = select_with_codex(context, [option.to_dict() for option in options])
+        raw = select_with_grok(context, [option.to_dict() for option in options])
         choice = BackupSelection.model_validate_json(raw)
         option = by_id[choice.place_id]
-    except CodexSelectionError as exc:
+    except GrokSelectionError as exc:
         result.error = str(exc)
     except (ValidationError, KeyError):
         result.error = "invalid_selection"
 
     if result.error:
-        result.trace.append({"step": "codex_selection", "error": result.error})
+        result.trace.append({"step": "grok_selection", "error": result.error})
         return result
 
     result.status = "found"
@@ -316,5 +316,5 @@ def find_backup(
         "leave": context["replace"]["leave"],
         "why": choice.why,
     }
-    result.trace.append({"step": "codex_selection", "place_id": choice.place_id})
+    result.trace.append({"step": "grok_selection", "place_id": choice.place_id})
     return result
