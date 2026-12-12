@@ -48,12 +48,14 @@ def is_gemini(model: str | None) -> bool:
 
 
 class GeminiClient:
-    def __init__(self, api_key: str | None = None, http: Any | None = None, sleep=time.sleep):
+    def __init__(self, api_key: str | None = None, http: Any | None = None, sleep=time.sleep,
+                 *, max_retries: int = MAX_RETRIES):
         self.api_key = api_key or os.getenv("GEMINI_API_KEY", "").strip()
         if not self.api_key:
             raise GeminiError(401, "No GEMINI_API_KEY. Add it to .env.")
         self.http = http or httpx.Client(timeout=180)
         self.sleep = sleep
+        self.max_retries = max_retries
         self._ids = itertools.count(1)
         self.messages = SimpleNamespace(create=self.create)
         self.beta = SimpleNamespace(messages=SimpleNamespace(create=self.create))
@@ -77,11 +79,11 @@ class GeminiClient:
         return self.to_response(self._post(model, body))
 
     def _post(self, model: str, body: dict) -> dict:
-        for attempt in range(MAX_RETRIES + 1):
+        for attempt in range(self.max_retries + 1):
             try:
                 r = self.http.post(API.format(model=model), headers={"x-goog-api-key": self.api_key}, json=body)
             except httpx.TransportError as exc:  # timeouts, dropped connections
-                if attempt == MAX_RETRIES:
+                if attempt == self.max_retries:
                     raise GeminiError(504, f"network error: {exc!r}") from exc
                 self.sleep(5 * 2 ** attempt)
                 continue
@@ -92,7 +94,7 @@ class GeminiClient:
             except ValueError:
                 err = {"message": r.text[:300]}
             daily = "per day" in err.get("message", "")  # waiting won't help until tomorrow
-            if r.status_code not in RETRY_STATUS or daily or attempt == MAX_RETRIES:
+            if r.status_code not in RETRY_STATUS or daily or attempt == self.max_retries:
                 raise GeminiError(r.status_code, err.get("message", "")[:500])
             self.sleep(min(MAX_WAIT_S, retry_delay(err) or 5 * 2 ** attempt))
         raise AssertionError("unreachable")
