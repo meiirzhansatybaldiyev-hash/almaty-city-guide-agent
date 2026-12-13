@@ -125,4 +125,26 @@ team from the beginning, instead of one big session near the deadline.
 _…_
 
 ### Amantaeva Aruzhan
-_…_
+_(Drafted with Claude Code from our session log — `agent-logs/` — and git history, and checked by me.)_
+
+In the plan my part was the web interface, the validator and the evaluation. My main contribution
+at the end was pull request #4, which made the site reliable for the defense. On 12 December the
+free Gemini quota ran out while we were testing, and the live site showed only errors. A demo can't
+depend on that, so now the site switches to a backup model when the main one is out of quota,
+answers the same request again from a cache without spending the quota, and, if no model can answer
+at all, offers a ready example plan that is clearly labelled as an example made in advance. I also
+added two things a real visitor needs: "shift the day by an hour", which moves all stops and checks
+the opening hours again on the server without calling the model, and "add to calendar", which saves
+the plan as a calendar file with a 2GIS link for every stop.
+
+What surprised me most is that the bug we found was in our own rule, not in the model. While making
+the example plans, the "with kids" button failed three times in a row. The agent did the sensible
+thing for −10 °C and chose indoor museums, but our validator only counted a zoo or a park as a place
+for children, so it rejected every winter plan. We changed the rule, added two indoor places we
+were sure about (the dolphinarium and the ice-cream museum) and did not mark other places we had no
+data on. Because this is a change to the rubric, we wrote the reason in DECISIONS and added a new
+eval case. My lessons: a check can be wrong too, so a failing plan is worth reading before blaming
+the agent; and a working demo depends on things outside the code, like free API limits and a free
+server that falls asleep. Next time I would test the live site on real requests much earlier, not
+a week before the defense. Revoking the old Gemini key that was committed to the repository in
+November was also my task.
