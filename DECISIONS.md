@@ -94,6 +94,38 @@ revision round) against ≈ $0.17 average for the planner alone — the critic i
 The first full critic eval stopped at case 1: the API balance ran out. `run_eval.py` now
 saves after every case and stops cleanly on API errors, so a rerun with `--add-to` continues.
 
+## 2026-12-13 — Reliability for the defense: backup model, cache, demo plans (Aruzhan)
+The live site runs on Gemini's free tier, and on 2026-12-12 its daily quota ran out during our
+own testing. A defense must not depend on that, so:
+- **Backup models** (`GUIDE_BACKUP_MODELS`, comma list): when the main model answers 429 (quota),
+  503 (overloaded) or 404, the same request is re-run on the next model, and the UI shows the step
+  "switching to …". Each Gemini model has its own free quota. Checked live: main
+  `gemini-3.5-flash` was used up, the plan was made by `gemini-3.1-flash-lite`.
+- **Cache**: an identical request (same text, date, times, budget, interests, transport, language,
+  critic flag) is answered from memory for 6 h (`GUIDE_CACHE_HOURS`). A demo that presses the same
+  button twice costs one plan. In memory only: a restart (Render sleeps) clears it; that is fine.
+  Edits ("replace stop") are never cached.
+- **Demo plans** (`data/demo.json`, made by `scripts/make_demo.py`): one real, validator-clean agent
+  plan per quick-start button. Shown only after an error, behind a button, and labelled as an
+  example made in advance for its date — never passed off as a live answer. Made with
+  `gemini-3.1-flash-lite` because the Claude key had no credit left.
+
+## 2026-12-13 — Rubric change: hand-checked kid places count for "kids" (Aruzhan)
+The demo plan "with kids" failed 3 of 3 times in December: the agent (sensibly) avoided outdoor
+theme parks at −10 °C and chose indoor museums, but "kids" was covered only by zoo / theme_park /
+park, so the validator said "No stop for interest: kids". Change: a stop whose place is marked
+`kid_friendly` in `data/curated.json` also covers "kids". Added two indoor places we are sure of:
+Дельфинарий and Музей Мороженого. We did not mark other kids' centres indoor: OSM has no data
+on them and we did not want to guess. After the change the demo plan passed on the first try.
+New eval case `kids-indoor-cafe` (the live bug); see `eval/REPORT.md`.
+
+## 2026-12-13 — Shift the day and calendar export (Aruzhan)
+"An hour earlier / later" moves every stop and the day window and re-runs the validator on the
+server (`POST /api/shift`): opening hours, sunset and weather are checked for the new times without
+an LLM call, so it is free and needs no access code. "Add to calendar" builds an `.ics` file in the
+browser (no server, no account): one event per stop, times in UTC (Almaty is UTC+5 all year), a
+2GIS link in the description.
+
 ## 2026-12-13 — "No plan after 16 turns" on the live site
 A request with children failed on Gemini 3.5 flash-lite: `kid_friendly=true` hid every place not
 tagged for kids (only 15 of 969), so every cafe or mall search returned 0 and the agent spent all

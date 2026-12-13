@@ -23,7 +23,11 @@ const T = {
     criticTitle: "Агент-критик", revised: "план исправлен по замечаниям", approved: "одобрено",
     keptFirst: "исправление не прошло проверки, оставлен исходный план", major: "важно", minor: "мелочь",
     shared: "Это план по ссылке. Можно составить свой.",
+    demoBtn: "Показать готовый пример", demoNote: "Пример: план составлен агентом заранее, на {date}. Сейчас живой агент недоступен — попробуйте позже.",
+    shiftDay: "Сдвинуть день", earlier: "◀ на час раньше", later: "на час позже ▶", shifted: "День сдвинут, часы работы перепроверены",
+    calendar: "В календарь",
     steps: {
+      cached: "Такой план уже составлялся — беру готовый", backup: "Лимит основной модели исчерпан, переключаюсь на {model}",
       get_weather: "Смотрю погоду", search_places: "Ищу места", check_open: "Проверяю часы работы",
       travel: "Считаю дорогу", submit_itinerary: "Проверяю план (9 правил)", fix: "Исправляю ошибки в плане",
       critic: "Агент-критик проверяет план", submit_review: "Критик ставит оценку", revise: "Гид дорабатывает план",
@@ -49,7 +53,11 @@ const T = {
     criticTitle: "Сыншы-агент", revised: "жоспар ескертулер бойынша түзетілді", approved: "мақұлданды",
     keptFirst: "түзету тексеруден өтпеді, бастапқы жоспар қалды", major: "маңызды", minor: "ұсақ",
     shared: "Бұл сілтеме бойынша жоспар. Өз жоспарыңызды құра аласыз.",
+    demoBtn: "Дайын мысалды көрсету", demoNote: "Мысал: жоспарды агент алдын ала, {date} күнге құрған. Қазір агент қолжетімсіз — кейінірек көріңіз.",
+    shiftDay: "Күнді жылжыту", earlier: "◀ бір сағат ерте", later: "бір сағат кеш ▶", shifted: "Күн жылжытылды, жұмыс уақыты қайта тексерілді",
+    calendar: "Күнтізбеге",
     steps: {
+      cached: "Мұндай жоспар бұрын құрылған — дайынын аламын", backup: "Негізгі модельдің лимиті бітті, {model} моделіне ауысамын",
       get_weather: "Ауа райын қараймын", search_places: "Орындарды іздеймін", check_open: "Жұмыс уақытын тексеремін",
       travel: "Жолды есептеймін", submit_itinerary: "Жоспарды тексеремін (9 ереже)", fix: "Жоспардағы қателерді түзетемін",
       critic: "Сыншы-агент жоспарды тексеруде", submit_review: "Сыншы баға қояды", revise: "Гид жоспарды жетілдіруде",
@@ -75,7 +83,11 @@ const T = {
     criticTitle: "Critic agent", revised: "plan revised after the review", approved: "approved",
     keptFirst: "the revision failed the checks, the first plan was kept", major: "major", minor: "minor",
     shared: "This plan came from a link. You can make your own.",
+    demoBtn: "Show a ready example", demoNote: "Example: the agent made this plan in advance, for {date}. The live agent is not available right now — try later.",
+    shiftDay: "Shift the day", earlier: "◀ an hour earlier", later: "an hour later ▶", shifted: "Day shifted, opening hours re-checked",
+    calendar: "Add to calendar",
     steps: {
+      cached: "This plan was made before — using it", backup: "Main model's quota is used up, switching to {model}",
       get_weather: "Checking the weather", search_places: "Looking for places", check_open: "Checking opening hours",
       travel: "Working out travel", submit_itinerary: "Checking the plan (9 rules)", fix: "Fixing problems in the plan",
       critic: "The critic agent reviews the plan", submit_review: "The critic gives a score", revise: "The guide improves the plan",
@@ -171,7 +183,9 @@ function budgetOut() {
   $("#budgetOut").textContent = v ? kzt(v) : t("noBudget");
 }
 
+let lastPreset = null;  // key of the quick-start button used last (picks the demo plan)
 function usePreset(p) {
+  lastPreset = p.key;
   f.text.value = p.text[lang];
   f.start_time.value = p.start; f.end_time.value = p.end;
   f.budget_kzt.value = p.budget; budgetOut();
@@ -287,7 +301,7 @@ function dayRoute(data) {
   return `<div class="actions day-route"><a href="${gisRoute(pts, "car")}" target="_blank" rel="noopener">🗺 ${t("gisDay")}</a></div>`;
 }
 
-function render(data, request, fromLink = false) {
+function render(data, request, fromLink = false, note = "") {
   current = { result: data, request };
   const it = data.itinerary, rep = data.report || {};
   const el = $("#result");
@@ -319,6 +333,7 @@ function render(data, request, fromLink = false) {
                (rep.warnings || []).map(m => `<p class="msg wrn">! ${esc(m)}</p>`).join("");
   el.innerHTML = `
     ${fromLink ? `<p class="hint">${t("shared")}</p>` : ""}
+    ${note ? `<p class="msg wrn">${esc(note)}</p>` : ""}
     <div class="plan-head"><h2>${esc(it.title)}</h2>
       ${rep.score != null ? `<span class="score">${t("checks")}: ${Math.round(rep.score * 100)}%</span>` : ""}</div>
     ${weatherChips(data.weather)}
@@ -335,7 +350,11 @@ function render(data, request, fromLink = false) {
       <button type="button" class="btn" id="shareBtn">↗ ${t("share")}</button>
       <button type="button" class="btn ghost" id="tgBtn">✈ ${t("telegram")}</button>
       <button type="button" class="btn ghost" id="saveBtn">☆ ${t("save")}</button>
+      <button type="button" class="btn ghost" id="icsBtn">📅 ${t("calendar")}</button>
     </div>
+    ${request ? `<div class="shift"><span class="hint">${t("shiftDay")}:</span>
+      <button type="button" class="btn ghost" data-shift="-60">${t("earlier")}</button>
+      <button type="button" class="btn ghost" data-shift="60">${t("later")}</button></div>` : ""}
     ${data.trace ? `<details><summary>${t("calls")} (${data.trace.length}) · ${t("turns")}: ${data.turns}</summary>
       <pre>${esc(data.trace.map(x => `${x.is_error ? "✗" : "→"} ${x.tool}(${JSON.stringify(x.input)})`).join("\n"))}</pre></details>` : ""}`;
   el.querySelectorAll(".stop").forEach(s => s.addEventListener("click", e => {
@@ -346,13 +365,16 @@ function render(data, request, fromLink = false) {
   $("#shareBtn").onclick = () => share(false);
   $("#tgBtn").onclick = () => share(true);
   $("#saveBtn").onclick = e => { savePlan(); e.target.textContent = "★ " + t("savedOk"); };
+  $("#icsBtn").onclick = () => downloadIcs(data, request);
+  el.querySelectorAll("[data-shift]").forEach(b => b.addEventListener("click", () => shiftDay(Number(b.dataset.shift))));
   drawMap(it, data.places);
 }
 
 // ---------- agent run (streamed) ----------
 function stepLabel(e) {
   const s = T[lang].steps;
-  if (e.stage) return { critic: s.critic, revise: s.revise, fix: s.fix }[e.stage] || e.stage;
+  if (e.stage === "backup") return s.backup.replace("{model}", e.model);
+  if (e.stage) return { critic: s.critic, revise: s.revise, fix: s.fix, cached: s.cached }[e.stage] || e.stage;
   let label = s[e.tool] || e.tool;
   const inp = e.input || {};
   if (e.tool === "search_places") {
@@ -367,7 +389,8 @@ function addStep(e) {
   const ol = $("#progress ol");
   ol.querySelectorAll("li.now").forEach(li => { li.classList.remove("now"); li.querySelector(".ic").textContent = "✓"; });
   const icon = { get_weather: "🌤", search_places: "🔎", check_open: "🕘", travel: "🧭", submit_itinerary: "📋",
-                 submit_review: "🧐" }[e.tool] || (e.stage === "critic" ? "🧐" : e.stage === "fix" ? "🔧" : "✍");
+                 submit_review: "🧐" }[e.tool] ||
+               ({ critic: "🧐", fix: "🔧", cached: "⚡", backup: "🔁" }[e.stage] || "✍");
   const li = document.createElement("li");
   li.className = "now" + (e.agent === "critic" ? " critic" : "");
   li.innerHTML = `<span class="ic"><span class="spin"></span></span><span>${icon} ${esc(stepLabel(e))}</span>`;
@@ -413,9 +436,61 @@ async function run(body) {
     status.textContent = "";
     if (innerWidth <= 900) $("#result").scrollIntoView({ behavior: "smooth" });
   } catch (err) {
-    status.textContent = `${t("error")}: ${err.message}`;
+    status.innerHTML = `${esc(t("error"))}: ${esc(err.message)}
+      <button type="button" class="btn ghost demo-btn" id="demoBtn">✨ ${esc(t("demoBtn"))}</button>`;
+    $("#demoBtn").onclick = () => showDemo(body.request);
     $("#progress li.now .ic")?.replaceChildren("✗");
   } finally { btn.disabled = false; }
+}
+
+// ---------- demo plans (made in advance by scripts/make_demo.py) ----------
+async function showDemo(req) {
+  const plans = await fetch("/api/demo").then(r => r.json()).catch(() => []);
+  if (!plans.length) return;
+  const overlap = p => (p.request.interests || []).filter(i => (req?.interests || []).includes(i)).length;
+  const pick = plans.find(p => p.key === lastPreset) || [...plans].sort((a, b) => overlap(b) - overlap(a))[0];
+  $("#progress").classList.add("hidden");
+  $("#status").textContent = "";
+  render(pick.result, pick.request, false, t("demoNote").replace("{date}", pick.request.date));
+  if (innerWidth <= 900) $("#result").scrollIntoView({ behavior: "smooth" });
+}
+
+// ---------- shift the whole day (server re-checks hours, no LLM call) ----------
+async function shiftDay(delta) {
+  if (!current?.request) return;
+  const r = await fetch("/api/shift", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ request: current.request, itinerary: current.result.itinerary, minutes: delta }) });
+  const d = await r.json();
+  if (!r.ok) { $("#status").textContent = `${t("error")}: ${d.detail}`; return; }
+  const { request, ...fresh } = d;
+  render({ ...current.result, ...fresh, trace: current.result.trace, review: null }, request, false, t("shifted"));
+}
+
+// ---------- calendar (.ics) ----------
+function downloadIcs(data, request) {
+  const day = (request?.date || new Date().toISOString().slice(0, 10)).replaceAll("-", "");
+  // Almaty is UTC+5 all year: write times in UTC so every calendar app places them right
+  const utc = hhmm => {
+    const [h, m] = hhmm.split(":").map(Number);
+    const d = new Date(Date.UTC(+day.slice(0, 4), +day.slice(4, 6) - 1, +day.slice(6), h - 5, m));
+    return d.toISOString().replace(/[-:]/g, "").slice(0, 15) + "Z";
+  };
+  const txt = x => String(x || "").replace(/\\/g, "\\\\").replace(/([,;])/g, "\\$1").replace(/\n/g, "\\n");
+  const now = new Date().toISOString().replace(/[-:]/g, "").slice(0, 15) + "Z";
+  const events = data.itinerary.stops.map((s, i) => {
+    const p = data.places?.[i];
+    return ["BEGIN:VEVENT", `UID:${day}-${i}-${Math.random().toString(36).slice(2)}@almaty-guide`, `DTSTAMP:${now}`,
+      `DTSTART:${utc(s.arrive)}`, `DTEND:${utc(s.leave)}`, `SUMMARY:${txt(s.name)}`,
+      `DESCRIPTION:${txt(s.why + (p ? `\n2GIS: https://2gis.kz/almaty/search/${encodeURIComponent(s.name)}?m=${p.lon}%2C${p.lat}%2F17` : ""))}`,
+      `LOCATION:${txt(s.name)}`, ...(p ? [`GEO:${p.lat};${p.lon}`] : []), "END:VEVENT"].join("\r\n");
+  });
+  const ics = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Almaty City Guide//RU", "CALSCALE:GREGORIAN",
+               ...events, "END:VCALENDAR"].join("\r\n") + "\r\n";
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([ics], { type: "text/calendar;charset=utf-8" }));
+  a.download = `almaty-${day}.ics`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
 function replaceStop(i) {

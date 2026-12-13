@@ -208,9 +208,11 @@ def validate(it: Itinerary, req: TripRequest, corpus: dict[str, Place], weather:
 
     # 7. interests
     cats = {p.category for p in places if p}
+    if any(p.kid_friendly for p in places if p):
+        cats.add("kids")  # a hand-checked kid place (curated.json) counts for "kids", e.g. indoor in winter
     uncovered = [
         i for i in req.interests
-        if i in INTEREST_CATEGORIES and not (INTEREST_CATEGORIES[i] & cats)
+        if i in INTEREST_CATEGORIES and not ((INTEREST_CATEGORIES[i] | {i}) & cats)
     ]
     if uncovered:
         r.errors.append(f"No stop for interest(s): {', '.join(uncovered)}.")

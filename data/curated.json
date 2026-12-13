@@ -27,6 +27,8 @@
     {"match": ["28 гвардейцев-панфиловцев", "Panfilov"], "categories": ["park"], "cost_kzt": 0, "duration_min": 45, "indoor": false, "checked": null},
     {"match": ["Зелёный базар", "Зеленый базар", "Green Bazaar", "Green bazar", "Көк базар"], "categories": ["market"], "cost_kzt": 3000, "duration_min": 60, "indoor": true, "checked": null},
     {"match": ["Музей народных музыкальных инструментов", "Musical Instruments"], "categories": ["museum"], "cost_kzt": 1000, "duration_min": 60, "indoor": true, "checked": null},
+    {"match": ["Дельфинарий", "Dolphinarium"], "categories": ["zoo"], "duration_min": 90, "indoor": true, "kid_friendly": true, "checked": null},
+    {"match": ["Музей Мороженого", "Ice Cream Museum"], "categories": ["museum"], "duration_min": 60, "indoor": true, "kid_friendly": true, "checked": null},
     {"match": ["Алматинский зоопарк", "Almaty Zoo"], "categories": ["zoo"], "cost_kzt": 2500, "duration_min": 120, "indoor": false, "kid_friendly": true, "checked": null},
     {"match": ["Ботанический сад", "Botanical Garden"], "categories": ["park"], "cost_kzt": 1500, "duration_min": 90, "indoor": false, "checked": null},
     {"match": ["Парк Первого Президента", "First President"], "categories": ["park"], "cost_kzt": 0, "duration_min": 60, "indoor": false, "checked": null}

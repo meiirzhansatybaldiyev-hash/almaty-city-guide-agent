@@ -113,7 +113,9 @@ textarea { min-height: 84px; resize: vertical; }
 .review h3 { margin: 0 0 4px; font-size: 15px; }
 .tips { padding-left: 18px; }
 .share { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
-.share .btn { width: auto; margin: 0; padding: 8px 14px; font-size: 13.5px; }
+.share .btn, .shift .btn, .demo-btn { width: auto; margin: 0; padding: 8px 14px; font-size: 13.5px; }
+.shift { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+.demo-btn { margin-left: 8px !important; }
 details { margin-top: 14px; font-size: 13px; color: var(--muted); } pre { white-space: pre-wrap; }
 .history { margin-top: 16px; }
 .history h3 { margin: 0 0 6px; font-size: 14px; font-weight: 600; }
