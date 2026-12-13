@@ -122,7 +122,26 @@ Next time I would start the evaluation earlier and split the work into smaller c
 team from the beginning, instead of one big session near the deadline.
 
 ### Satybaldiyev Meyirzhan
-_…_
+_(Drafted with Claude Code from our session log — `agent-logs/` — and git history, and checked by me.)_
+
+I own the team repository, and in the plan my part was the data and the second agent. Two of my
+pull requests changed the product the most. The first (#1) added the critic: a second agent that
+reads the finished plan like a local guide, with read-only tools, and can ask the planner to fix it
+once. It finds things our rule-based validator can't see, like two lunches in one day, a viewpoint
+after sunset or a day that is too tiring for children. The second (#2) turned "walk or taxi" into
+six ways to travel: walking, bus, metro, scooter, own car and taxi. The metro uses the real line
+from OpenStreetMap with its 11 stations, scooters are only offered from April to October, and the
+validator checks every leg with the transport the user allowed. The same pull request gave the app
+its calm look, live steps while the agent works, "replace this stop" and install-on-phone.
+
+My main lesson is about honest measurement. In the first eval the planner with the critic scored
+98 % against 81 % without it, and it looked like a big win. When we read the cases, the difference
+came from the coding agent giving the critic mode more turns, not from the critic. After making the
+limits equal, the real effect was small: the critic asked for a revision in 2 plans out of 8, and
+it made a plan about 60 % slower. So we kept it, but as an optional "second opinion". The second
+lesson is that real requests find problems that tests don't: the search for Kazakh food used ten
+turns and failed, because in the map data local food is tagged "regional". Next time I would
+compare systems by changing only one thing at a time, and try real requests on the first day.
 
 ### Amantaeva Aruzhan
 _(Drafted with Claude Code from our session log — `agent-logs/` — and git history, and checked by me.)_
