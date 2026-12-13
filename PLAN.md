@@ -101,7 +101,7 @@ Stretch:
 | 2 | Agent loop + tools, CLI `python -m guide "..."` works end to end |
 | 3 | Web UI with map; validator + self-correction |
 | 4 | Eval set, baseline, report; README from clean machine |
-| 5 | Polish, REFLECTION.md, demo video, tag v1.0 |
+| 5 | Polish, REFLECTION.md, tag v1.0 |
 
 ## 8. Who does what (the team confirms the split)
 
