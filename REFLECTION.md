@@ -56,7 +56,8 @@ outputs.
 - **Start with the eval and the data check, not with the UI.** The first comparison with the
   baseline showed problems in our own validator, and that changed the rubric twice. Earlier would
   have been cheaper.
-- **Never put a key in a notebook.** The Gemini key is still in the git history and has to be revoked.
+- **Never put a key in a notebook.** The old Gemini key is still in the git history; it has been
+  revoked (by 2026-12-13), so it no longer works, but rewriting history would need the whole team.
 - **Commit in small pieces from every member from the start**, not in a burst near the deadline.
 - **Keep the grader separate from the agent.** Our agent fixes its plan using the same validator
   that grades it, so its 100 % partly means "passes our checks" (see `eval/REPORT.md`). A held-out
@@ -165,5 +166,5 @@ data on. Because this is a change to the rubric, we wrote the reason in DECISION
 eval case. My lessons: a check can be wrong too, so a failing plan is worth reading before blaming
 the agent; and a working demo depends on things outside the code, like free API limits and a free
 server that falls asleep. Next time I would test the live site on real requests much earlier, not
-a week before the defense. Revoking the old Gemini key that was committed to the repository in
-November was also my task.
+a week before the defense. The old Gemini key that was committed to the repository in November has
+been revoked, so the copy that stays in the git history no longer works.

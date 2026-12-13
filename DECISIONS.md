@@ -12,6 +12,7 @@ and an API key was hard-coded in the notebook and committed.
 The Gemini key was committed in `Untitled7.ipynb` (commit 1df554a). It was removed from the
 current file (now read from `GEMINI_API_KEY`), and must be **revoked** in Google AI Studio,
 because it stays visible in the history. Rule since then: keys only in `.env` (git-ignored).
+Update 2026-12-13: the old key has been revoked, so the copy in the history no longer works.
 
 ## 2026-12-09 — Rewrite as a Python app with a tool-using agent
 Replaced the single prompt with an agent loop + tools over real data (OSM corpus, Open-Meteo,
