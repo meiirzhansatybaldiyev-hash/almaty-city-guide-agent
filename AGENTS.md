@@ -11,6 +11,7 @@ Read `PLAN.md` first. Record every important decision in `DECISIONS.md`.
   - `tools.py` — tool JSON schemas + dispatch to Python functions
   - `places.py`, `opening_hours.py`, `geo.py`, `weather.py` — the tool implementations
   - `validator.py` — deterministic checks of an itinerary (also used by the eval)
+  - `swap.py` — quick swap of one stop for a similar place nearby (no LLM), used by `/api/swap`
   - `baseline.py` — single-call, no-tools baseline for the eval
   - `app.py` + `static/` — FastAPI server (`/api/plan`, streamed `/api/plan/stream`) and the PWA
     (`index.html`, `app.js`, `app.css`, `manifest.webmanifest`, `sw.js`, `icons/`)

@@ -16,6 +16,7 @@ const T = {
     estimate: "Цены — оценки, проверяйте перед поездкой.",
     thinking: "Агент работает…", checks: "проверки", total: "Итого ≈", totalNote: "оценка, включая дорогу",
     start: "старт", min: "мин", source: "источник", route: "Маршрут", taxi: "Такси", gis: "2GIS", gisLeg: "маршрут в 2GIS", gisDay: "Весь день в 2GIS",
+    swap: "Похожее", swapHint: "Сразу заменить на похожее место рядом (без ИИ, лимит не тратит)", swapped: "Заменено на похожее место рядом, план перепроверен", noSwap: "Похожих мест рядом больше нет",
     replace: "Заменить", replaceAsk: "Чем заменить «{name}»? Например: «кафе с пловом» или «что-то в горах»",
     share: "Поделиться", telegram: "Telegram", copy: "Скопировать ссылку", copied: "Ссылка скопирована",
     save: "Сохранить", savedOk: "Сохранено", newPlan: "Новый план", calls: "Вызовы инструментов",
@@ -46,6 +47,7 @@ const T = {
     estimate: "Бағалар — болжам, сапар алдында тексеріңіз.",
     thinking: "Агент жұмыс істеп жатыр…", checks: "тексеру", total: "Барлығы ≈", totalNote: "болжам, жолды қоса",
     start: "бастау", min: "мин", source: "дереккөз", route: "Бағыт", taxi: "Такси", gis: "2GIS", gisLeg: "2GIS-те бағыт", gisDay: "Бүкіл күн 2GIS-те",
+    swap: "Ұқсас", swapHint: "Жақын жердегі ұқсас орынға бірден ауыстыру (ЖИ-сіз)", swapped: "Жақын жердегі ұқсас орынға ауыстырылды, жоспар қайта тексерілді", noSwap: "Жақын жерде ұқсас орын қалмады",
     replace: "Ауыстыру", replaceAsk: "«{name}» орнына не керек? Мысалы: «палау бар кафе» немесе «таудағы бір орын»",
     share: "Бөлісу", telegram: "Telegram", copy: "Сілтемені көшіру", copied: "Сілтеме көшірілді",
     save: "Сақтау", savedOk: "Сақталды", newPlan: "Жаңа жоспар", calls: "Құралдарды шақыру",
@@ -76,6 +78,7 @@ const T = {
     estimate: "Prices are estimates, check before you go.",
     thinking: "The agent is working…", checks: "checks", total: "Total ≈", totalNote: "estimate incl. travel",
     start: "start", min: "min", source: "source", route: "Route", taxi: "Taxi", gis: "2GIS", gisLeg: "route in 2GIS", gisDay: "Whole day in 2GIS",
+    swap: "Similar", swapHint: "Instantly swap for a similar place nearby (no AI call)", swapped: "Swapped for a similar place nearby, plan re-checked", noSwap: "No more similar places nearby",
     replace: "Replace", replaceAsk: "Replace “{name}” with what? E.g. “a plov café” or “something in the mountains”",
     share: "Share", telegram: "Telegram", copy: "Copy link", copied: "Link copied",
     save: "Save", savedOk: "Saved", newPlan: "New plan", calls: "Tool calls",
@@ -135,6 +138,7 @@ let lang = localStorage.lang || "ru";
 let start = null;            // {lat, lon} from geolocation
 let lastRequest = null;      // TripRequest sent last time
 let current = null;          // {request, result} on screen
+let swapSkip = {};  // stop index → place ids already swapped away, so each click gives a new place
 const $ = (s, el = document) => el.querySelector(s);
 const t = k => T[lang][k] ?? T.ru[k] ?? k;
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -303,6 +307,7 @@ function dayRoute(data) {
 
 function render(data, request, fromLink = false, note = "") {
   current = { result: data, request };
+  swapSkip = {};
   const it = data.itinerary, rep = data.report || {};
   const el = $("#result");
   el.classList.remove("hidden");
@@ -323,7 +328,8 @@ function render(data, request, fromLink = false, note = "") {
           <p>${esc(s.why)}</p>
           <div class="actions">
             ${links(s, p)}
-            ${request ? `<button type="button" data-replace="${i}">🔄 ${t("replace")}</button>` : ""}
+            ${request ? `<button type="button" data-swap="${i}" title="${t("swapHint")}">🔀 ${t("swap")}</button>
+              <button type="button" data-replace="${i}">🔄 ${t("replace")}</button>` : ""}
             ${s.source_url ? `<a href="${esc(s.source_url)}" target="_blank" rel="noopener">${t("source")}</a>` : ""}
           </div>
         </div>
@@ -361,6 +367,7 @@ function render(data, request, fromLink = false, note = "") {
     if (e.target.closest("a,button")) return;
     highlight(Number(s.dataset.i), false);
   }));
+  el.querySelectorAll("[data-swap]").forEach(b => b.addEventListener("click", () => swapStop(Number(b.dataset.swap))));
   el.querySelectorAll("[data-replace]").forEach(b => b.addEventListener("click", () => replaceStop(Number(b.dataset.replace))));
   $("#shareBtn").onclick = () => share(false);
   $("#tgBtn").onclick = () => share(true);
@@ -464,6 +471,21 @@ async function shiftDay(delta) {
   if (!r.ok) { $("#status").textContent = `${t("error")}: ${d.detail}`; return; }
   const { request, ...fresh } = d;
   render({ ...current.result, ...fresh, trace: current.result.trace, review: null }, request, false, t("shifted"));
+}
+
+// ---------- quick swap: a similar place nearby, chosen by the server (no LLM call) ----------
+async function swapStop(i) {
+  if (!current?.request) return;
+  const it = current.result.itinerary, old = it.stops[i].place_id;
+  const skip = swapSkip[i] = [...(swapSkip[i] || []), ...(old ? [old] : [])];
+  const r = await fetch("/api/swap", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ request: current.request, itinerary: it, stop_index: i + 1, skip }) });
+  const d = await r.json();
+  if (!r.ok) { $("#status").textContent = r.status === 404 ? t("noSwap") : `${t("error")}: ${d.detail}`; return; }
+  const { request, ...fresh } = d;
+  const keep = swapSkip;
+  render({ ...current.result, ...fresh, trace: current.result.trace, review: null }, request, false, t("swapped"));
+  swapSkip = keep;
 }
 
 // ---------- calendar (.ics) ----------

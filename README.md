@@ -67,7 +67,7 @@ Open http://127.0.0.1:8000.
 What the page can do: quick-start presets, transport choice (walk, bus, metro, scooter, own car,
 taxi), "I'm here now" start point, live list of the agent's steps, weather / sunset chips,
 numbered map with a colour per transport mode, 2GIS / route / taxi links per stop, "replace this
-stop", "shift the day an hour earlier / later" (re-checked without the LLM), "add to calendar"
+stop" (by the agent, with a wish) or "similar place" (instant, no LLM), "shift the day an hour earlier / later" (re-checked without the LLM), "add to calendar"
 (.ics), route links to 2GIS, saved plans, share link (also to Telegram), dark theme, RU / KZ / EN.
 
 **Install on a phone (PWA).** Open the site over HTTPS (or `localhost`) in Chrome (Android) →

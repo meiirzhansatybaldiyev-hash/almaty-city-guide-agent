@@ -144,3 +144,38 @@ def test_shift_moves_day_and_rechecks(monkeypatch):
 def test_demo_plans_have_results():
     d = TestClient(app_mod.app).get("/api/demo").json()
     assert all(x["result"]["itinerary"]["stops"] and x["request"]["text"] for x in d)
+
+
+def _demo_plan(n=0):
+    d = TestClient(app_mod.app).get("/api/demo").json()[n]
+    return d["request"], d["result"]["itinerary"]
+
+
+def test_swap_gives_a_similar_clean_place(monkeypatch):
+    monkeypatch.setattr(app_mod, "get_weather", lambda d: {"hourly": []})
+    req, it = _demo_plan()
+    client = TestClient(app_mod.app)
+    r = client.post("/api/swap", json={"request": req, "itinerary": it, "stop_index": 2})
+    d = r.json()
+    assert r.status_code == 200, d
+    old, new = it["stops"][1], d["itinerary"]["stops"][1]
+    corpus = app_mod.default_corpus()
+    assert new["place_id"] != old["place_id"]
+    assert corpus[new["place_id"]].category == corpus[old["place_id"]].category
+    assert d["report"]["errors"] == [] and d["places"][1]
+    # other stops stay where they were
+    assert [s["place_id"] for i, s in enumerate(d["itinerary"]["stops"]) if i != 1] == \
+           [s["place_id"] for i, s in enumerate(it["stops"]) if i != 1]
+    # skipping the first answer gives another place
+    again = client.post("/api/swap", json={"request": req, "itinerary": d["itinerary"], "stop_index": 2,
+                                           "skip": [old["place_id"], new["place_id"]]}).json()
+    assert again["itinerary"]["stops"][1]["place_id"] not in (old["place_id"], new["place_id"])
+
+
+def test_swap_bad_index_and_nothing_left(monkeypatch):
+    monkeypatch.setattr(app_mod, "get_weather", lambda d: {"hourly": []})
+    req, it = _demo_plan()
+    client = TestClient(app_mod.app)
+    assert client.post("/api/swap", json={"request": req, "itinerary": it, "stop_index": 9}).status_code == 400
+    monkeypatch.setattr(app_mod, "swap", lambda *a: None)
+    assert client.post("/api/swap", json={"request": req, "itinerary": it, "stop_index": 1}).status_code == 404

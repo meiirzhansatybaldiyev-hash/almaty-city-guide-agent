@@ -95,6 +95,17 @@ revision round) against ≈ $0.17 average for the planner alone — the critic i
 The first full critic eval stopped at case 1: the API balance ran out. `run_eval.py` now
 saves after every case and stops cleanly on API errors, so a rerun with `--add-to` continues.
 
+## 2026-12-17 — Quick swap of one stop without the LLM
+"🔄 Replace" asks the agent again: good for a wish ("a plov café"), but it costs a Gemini call and
+up to a minute. "🔀 Similar" (`POST /api/swap`, `guide/swap.py`) is deterministic: candidates are
+places of the same category not yet in the plan (kid places first on a trip with kids, known hours
+first), ranked by the detour between the previous and the next stop. For each one the timeline
+from that stop on is rebuilt with our travel estimates (later stops only move later), and the
+validator picks: the first plan with no errors wins, otherwise the best score. The browser keeps
+the places already swapped away, so every click gives a new one. Checked on the 4 demo plans:
+all 13 stops can be swapped and every result still passes 100 % of the checks.
+Limit: it only knows categories, not taste, so a restaurant becomes another restaurant nearby.
+
 ## 2026-12-13 — Reliability for the defense: backup model, cache, demo plans (Aruzhan)
 The live site runs on Gemini's free tier, and on 2026-12-12 its daily quota ran out during our
 own testing. A defense must not depend on that, so:

@@ -6,6 +6,7 @@ Endpoints
   GET  /manifest.webmanifest, /sw.js → PWA (installable on a phone)
 
   POST /api/shift           → move the whole day earlier/later and re-check it (no LLM call)
+  POST /api/swap            → replace one stop with a similar place nearby (no LLM call)
   GET  /api/demo            → ready-made example plans (data/demo.json) for when the API is down
 
 Public deployment: set GUIDE_ACCESS_CODE to require a code, and GUIDE_RATE_LIMIT (plans per
@@ -36,6 +37,7 @@ from . import validator
 from .agent import DEFAULT_MODEL, plan_day
 from .models import Itinerary, TripRequest, hhmm_to_time, minutes
 from .places import default_corpus
+from .swap import swap
 from .weather import get_weather
 
 load_dotenv()
@@ -65,6 +67,13 @@ class ShiftBody(BaseModel):
     request: TripRequest
     itinerary: Itinerary
     minutes: int  # + later, - earlier
+
+
+class SwapBody(BaseModel):
+    request: TripRequest
+    itinerary: Itinerary
+    stop_index: int  # 1-based
+    skip: list[str] = []
 
 
 @app.get("/")
@@ -289,10 +298,31 @@ def api_shift(body: ShiftBody) -> dict:
     stops = [s.model_copy(update={"arrive": _shift(s.arrive, body.minutes), "leave": _shift(s.leave, body.minutes)})
              for s in body.itinerary.stops]
     it = body.itinerary.model_copy(update={"stops": stops})
-    try:
-        weather = get_weather(req.date)
-    except Exception:  # noqa: BLE001 — weather is optional for the re-check
-        weather = {"hourly": []}
+    weather = _weather_or_empty(req.date)
     report = validator.validate(it, req, default_corpus(), weather)
     out = {"itinerary": it.model_dump(), "report": report.to_dict(), "weather": weather}
     return {**_with_places(out, it), "request": req.model_dump(mode="json")}
+
+
+def _weather_or_empty(day) -> dict:
+    try:
+        return get_weather(day)
+    except Exception:  # noqa: BLE001 — weather is optional for the re-check
+        return {"hourly": []}
+
+
+@app.post("/api/swap")
+def api_swap(body: SwapBody) -> dict:
+    """Replaces one stop with a similar place nearby (guide/swap.py) and re-checks the plan.
+    No LLM call, so no access code. `skip` = place ids the user already swapped away."""
+    n = len(body.itinerary.stops)
+    if not 1 <= body.stop_index <= n:
+        raise HTTPException(400, "Bad stop_index.")
+    weather = _weather_or_empty(body.request.date)
+    found = swap(body.itinerary, body.stop_index - 1, body.request, default_corpus(), weather,
+                 set(body.skip))
+    if found is None:
+        raise HTTPException(404, "Похожих мест не нашлось / no similar place found.")
+    it, report = found
+    out = {"itinerary": it.model_dump(), "report": report.to_dict(), "weather": weather}
+    return {**_with_places(out, it), "request": body.request.model_dump(mode="json")}
