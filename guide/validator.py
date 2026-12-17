@@ -200,7 +200,7 @@ def validate(it: Itinerary, req: TripRequest, corpus: dict[str, Place], weather:
     wet = []
     for s, p in zip(it.stops, places):
         if p and not p.indoor:
-            prob = rain_probability_at(weather, hhmm_to_time(s.arrive).hour)
+            prob = rain_probability_at(weather, hhmm_to_time(s.arrive).hour, geo.in_mountains(p.lat, p.lon))
             if prob > RAIN_THRESHOLD:
                 wet.append(p.name)
                 r.errors.append(f"{p.name} is outdoors and rain probability is {prob}% at {s.arrive}.")

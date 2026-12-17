@@ -95,6 +95,36 @@ revision round) against ≈ $0.17 average for the planner alone — the critic i
 The first full critic eval stopped at case 1: the API balance ran out. `run_eval.py` now
 saves after every case and stops cleanly on API errors, so a rerun with `--add-to` continues.
 
+## 2026-12-18 — Weather that works on the server, and for the mountains
+On Render every plan showed "≈1° (monthly average)": Open-Meteo answered the server with an HTTP
+error (`Forecast unavailable (HTTPStatusError)`), while on our laptops it worked. Changes in
+`guide/weather.py`: the forecast is kept in memory for an hour (one request per date instead of
+one per tool call / validator / shift); Open-Meteo is tried twice, then MET Norway (api.met.no,
+free, no key, asks for an identifying User-Agent) as a backup; the note says which source failed
+and with which HTTP code. Second inaccuracy: one point in the city centre was used for the whole
+day, but Shymbulak is ~1.5 km higher. The same request now also gets the forecast at Shymbulak
+("mountains"); stops south of 43.185° (`geo.in_mountains`) are checked against it.
+MET gives precipitation in mm, not a chance: ≥0.5 mm/h → 80 %, ≥0.1 → 55 %, else 10 % (rough).
+
+## 2026-12-18 — Precise start point
+A single `getCurrentPosition` often returns the first, coarse Wi-Fi/cell fix. Now the page
+watches the position for up to 8 s and keeps the most precise fix (stops early at ±30 m), shows
+the accuracy circle, lets the user drag the pin or tap the map ("On the map"), and refuses
+points more than 40 km from the centre (then the start is the centre, and the page says why).
+
+## 2026-12-18 — Sport and universities (Daulet); rubric: two new interests
+`scripts/fetch_places.py --only sport,university` adds OSM fitness centres, sports centres,
+pools and stadiums (83, category `sport`) and universities (17, category `university`) to
+`places.json` without touching the other 969 places (checked: identical), so the eval and the
+demo plans stay comparable. `amenity=university` in Almaty also tags research institutes, a
+military institute and an internet café, so only names with "университет / university / академ"
+(and КазГАСА, КИМЭП, Нархоз) are kept, one entry per university. Estimates in `curated.json`:
+a workout ≈ 3000 KZT / 90 min indoors (stadiums 2000, outdoors); a university is a 30-min look
+from the outside (buildings need a pass, the prompt says so). Rubric change (rule 6): interests
+`sport` → {sport} and `universities` → {university}; old interests are unchanged.
+Schools were not added: a school is not a place a visitor can go to, and the agent should not
+send strangers to children's schools.
+
 ## 2026-12-17 — Agent mistake: the new look broke the site for returning visitors
 After the redesign the site "did not work" for the user, while it worked for the coding agent
 (it had cleared its cache before checking). Cause: a browser kept the old `index.html`, which asks

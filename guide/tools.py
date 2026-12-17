@@ -14,7 +14,7 @@ from .places import Place
 
 CATEGORIES = [
     "museum", "gallery", "attraction", "viewpoint", "theme_park", "zoo", "park", "theatre",
-    "restaurant", "cafe", "market", "mall", "monument", "religious",
+    "restaurant", "cafe", "market", "mall", "monument", "religious", "sport", "university",
 ]
 
 TOOLS: list[dict] = [
@@ -22,7 +22,9 @@ TOOLS: list[dict] = [
         "name": "get_weather",
         "description": (
             "Weather in Almaty for the trip date: hourly temperature and rain probability "
-            "(forecast up to 16 days ahead, otherwise monthly climate averages). Call this first."
+            "(forecast up to 16 days ahead, otherwise monthly climate averages). Call this first. "
+            "The 'mountains' block is the forecast at Shymbulak: use it for Medeu, Shymbulak and other "
+            "mountain stops, which are much colder than the city."
         ),
         "input_schema": {
             "type": "object",

@@ -1,12 +1,15 @@
 """Build data/places.json from OpenStreetMap (Overpass API).
 
 Run once (or when you want fresh data):  python scripts/fetch_places.py
+Add only some categories to the existing file (others stay as they are):
+    python scripts/fetch_places.py --only sport,university
 Data © OpenStreetMap contributors, ODbL.
 """
 
 from __future__ import annotations
 
 import json
+import re
 import sys
 import time
 from pathlib import Path
@@ -44,6 +47,12 @@ SELECTORS = [
     ("historic", "memorial", "monument"),
     ("leisure", "ice_rink", "attraction"),  # Medeu
     ("aerialway", "station", "attraction"),  # Kok-Tobe / Shymbulak cable cars
+    # sport: places to train (added 2026-12-18); after the rows above so nothing old changes category
+    ("leisure", "fitness_centre", "sport"),
+    ("leisure", "sports_centre", "sport"),
+    ("leisure", "swimming_pool", "sport"),
+    ("leisure", "stadium", "sport"),
+    ("amenity", "university", "university"),
 ]
 RELIGIOUS_BUILDINGS = ("cathedral", "mosque", "church")
 # restaurants/cafes are numerous: keep only ones with opening hours
@@ -55,9 +64,11 @@ FORCED = {
 }
 
 
-def build_query() -> str:
+def build_query(only: set[str] | None = None) -> str:
     parts = []
     for key, value, cat in SELECTORS:
+        if only and cat not in only:
+            continue
         extra = f'["building"~"{"|".join(RELIGIOUS_BUILDINGS)}"]' if cat == "religious" else ""
         for kind in ("node", "way", "relation"):
             parts.append(f'{kind}["{key}"="{value}"]{extra}["name"]({BBOX});')
@@ -66,6 +77,8 @@ def build_query() -> str:
         kind, num = osm_id.split("/")
         by_kind.setdefault(kind, []).append(num)
     for kind, nums in by_kind.items():
+        if only:
+            break
         parts.append(f"{kind}(id:{','.join(nums)});")
     return f"[out:json][timeout:120];({''.join(parts)});out center tags;"
 
@@ -80,12 +93,24 @@ def category_of(tags: dict) -> str | None:
     return None
 
 
+# amenity=university in Almaty also tags research institutes, a military institute, a rector's office
+# and an internet café: keep real universities / academies only, each name once
+UNIVERSITY_NAME = re.compile(r"университет|university|академ|КазГАСА|КИМЭП|Нархоз", re.I)
+NOT_UNIVERSITY = re.compile(r"военн|колледж|ректорат|факультет|технопарк", re.I)
+
+
+def is_university(name: str) -> bool:
+    return bool(UNIVERSITY_NAME.search(name)) and not NOT_UNIVERSITY.search(name)
+
+
 def convert(el: dict) -> dict | None:
     tags = el.get("tags", {})
     cat = FORCED.get(f"{el['type']}/{el['id']}") or category_of(tags)
     if not cat:
         return None
     if cat in NEEDS_HOURS and "opening_hours" not in tags:
+        return None
+    if cat == "university" and not is_university(tags.get("name:ru") or tags.get("name", "")):
         return None
     lat = el.get("lat") or el.get("center", {}).get("lat")
     lon = el.get("lon") or el.get("center", {}).get("lon")
@@ -128,14 +153,21 @@ def query_overpass(query: str) -> list[dict]:
 
 
 def main() -> int:
-    elements = query_overpass(build_query())
+    only = set(sys.argv[sys.argv.index("--only") + 1].split(",")) if "--only" in sys.argv else None
+    elements = query_overpass(build_query(only))
     seen: set[tuple[str, int, int]] = set()
     places = []
+    if only:  # keep everything else from the current file
+        old = json.loads(OUT.read_text(encoding="utf-8"))
+        places = [p for p in old if p["category"] not in only]
+        seen = {(p["name"].lower(), round(p["lat"] * 1000), round(p["lon"] * 1000)) for p in places}
     for el in elements:
         p = convert(el)
-        if not p:
+        if not p or (only and p["category"] not in only):
             continue
         key = (p["name"].lower(), round(p["lat"] * 1000), round(p["lon"] * 1000))
+        if p["category"] == "university":
+            key = (p["name"].lower(), 0, 0)  # one entry per university, not per building
         if key in seen:  # same place mapped as node and way
             continue
         seen.add(key)

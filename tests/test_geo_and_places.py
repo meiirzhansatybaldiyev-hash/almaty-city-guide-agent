@@ -72,3 +72,27 @@ def test_kid_friendly_ranks_but_keeps_cafes():
     assert len(cafes) == 5
     mixed = places.search(c, categories=["zoo", "cafe"], kid_friendly=True, limit=3)
     assert mixed[0].category == "zoo"
+
+
+def test_mountain_zone():
+    from guide.geo import in_mountains
+    assert in_mountains(43.157, 77.059)  # Medeu
+    assert not in_mountains(43.233, 76.976)  # Kok-Tobe is in the city
+
+
+def test_university_filter_in_fetch_script():
+    import importlib.util
+    from pathlib import Path
+    spec = importlib.util.spec_from_file_location("fp", Path(__file__).parents[1] / "scripts" / "fetch_places.py")
+    fp = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(fp)
+    assert fp.is_university("Казахский национальный университет имени аль-Фараби")
+    assert fp.is_university("Нархоз (университет)") and fp.is_university("Satbayev University")
+    assert not fp.is_university("Военный институт сухопутных войск")
+    assert not fp.is_university("Институт археологии") and not fp.is_university("Интернет центр")
+
+
+def test_sport_and_university_places_in_corpus():
+    from guide.places import default_corpus
+    cats = [p.category for p in default_corpus().values()]
+    assert cats.count("sport") > 50 and cats.count("university") >= 10

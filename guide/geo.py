@@ -53,6 +53,14 @@ CITY_CENTRE = (43.2587, 76.9535)
 METRO_FILE = Path(__file__).resolve().parents[1] / "data" / "metro.json"
 
 
+MOUNTAIN_LAT = 43.185  # south of this line: Medeu, Shymbulak, the gorges (1.5–3 km high)
+
+
+def in_mountains(lat: float, lon: float) -> bool:
+    """Rough mountain zone south of the city; the weather there is taken from the mountain forecast."""
+    return lat < MOUNTAIN_LAT
+
+
 def haversine_km(a: tuple[float, float], b: tuple[float, float]) -> float:
     lat1, lon1 = map(math.radians, a)
     lat2, lon2 = map(math.radians, b)

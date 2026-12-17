@@ -64,7 +64,9 @@ uvicorn guide.app:app --reload
 
 Open http://127.0.0.1:8000.
 
-What the page can do: a start screen with quick-start cards, a short form with "more settings",
+What the page can do: a start point from precise geolocation or picked on the map, sport and
+university stops, weather for the city and the mountains (Open-Meteo, backup MET Norway),
+a start screen with quick-start cards, a short form with "more settings",
 the plan as a timeline, a phone layout with a bottom bar, transport choice (walk, bus, metro, scooter, own car,
 taxi), "I'm here now" start point, live list of the agent's steps, weather / sunset chips,
 numbered map with a colour per transport mode, 2GIS / route / taxi links per stop, "replace this
@@ -125,7 +127,7 @@ small free model are weaker than on Claude (see `eval/REPORT.md`).
 - Places: © OpenStreetMap contributors, ODbL — fetched with `python scripts/fetch_places.py`
   into `data/places.json` (committed, so the app runs offline from Overpass).
 - Prices and visit durations: `data/curated.json`, hand-written **estimates**, not official prices.
-- Weather: Open-Meteo (https://open-meteo.com), free, no key.
+- Weather: Open-Meteo (https://open-meteo.com), free, no key; backup MET Norway (https://api.met.no), free, no key.
 
 ## Libraries
 

@@ -17,6 +17,8 @@ INTEREST_CATEGORIES: dict[str, set[str]] = {
     "shopping": {"mall", "market"},
     "kids": {"zoo", "theme_park", "park"},
     "culture": {"theatre", "museum", "religious", "gallery"},
+    "sport": {"sport"},
+    "universities": {"university"},
 }
 
 

@@ -141,3 +141,21 @@ def test_curated_indoor_kid_places():
 
     kid = {p.name: p for p in default_corpus().values() if p.name in ("Дельфинарий", "Музей Мороженого")}
     assert len(kid) == 2 and all(p.indoor and p.kid_friendly for p in kid.values())
+
+
+def test_sport_and_universities_interests_need_their_places():
+    r = validate(good_plan(), req(interests=["sport", "universities"]), corpus(), dry_weather(SATURDAY))
+    assert r.checks["interests"] is False and "sport" in r.errors[-1] and "universities" in r.errors[-1]
+
+
+def test_mountain_stop_checked_with_mountain_weather():
+    plan = Itinerary(title="t", summary="s", stops=[
+        Stop(place_id="node/1", name="Центральный государственный музей", arrive="10:00", leave="12:00", source_url=U + "1"),
+        Stop(place_id="node/5", name="Медеу", arrive="13:00", leave="15:00", travel_mode="taxi", travel_min=30, source_url=U + "5"),
+        Stop(place_id="node/2", name="Кафе Жибек", arrive="16:00", leave="17:00", travel_mode="taxi", travel_min=30, source_url=U + "2"),
+    ])
+    snow_up_high = {**dry_weather(SATURDAY),
+                    "mountains": {"hourly": [{"hour": h, "temp_c": -8, "rain_probability": 85} for h in range(8, 23)]}}
+    assert validate(plan, req(budget_kzt=None), corpus(), dry_weather(SATURDAY)).checks["weather"] is True
+    r = validate(plan, req(budget_kzt=None), corpus(), snow_up_high)
+    assert r.checks["weather"] is False and "Медеу" in " ".join(r.errors)

@@ -41,6 +41,10 @@ How to work:
    consecutive stops) and check_open for every stop with the exact arrive/leave times.
 4. Respect the user's time window, budget (stop costs + travel costs, all in KZT), allowed
    transport modes (constraints.transport; use only modes the travel tool lists) and weather: if rain probability is above 50% at a time, use an indoor place then.
+   For mountain stops use the weather's "mountains" block (it is colder there: mention warm clothes).
+   sport = gyms, pools, climbing walls, stadiums: a workout stop; say in "why" that a one-time visit
+   price is an estimate and to check it. university = campus visit from the outside: say that
+   buildings usually need a pass.
 5. Call submit_itinerary exactly once with the final plan. For each stop copy place_id and
    source_url from search_places, set travel_mode/travel_min/travel_cost_kzt from the travel
    tool for the mode you choose (first stop: travel from 'start'; prefer the recommended mode

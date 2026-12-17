@@ -14,7 +14,9 @@
     "market":     {"cost_kzt": 2000, "duration_min": 60,  "indoor": true},
     "mall":       {"cost_kzt": 0,    "duration_min": 60,  "indoor": true},
     "monument":   {"cost_kzt": 0,    "duration_min": 15,  "indoor": false},
-    "religious":  {"cost_kzt": 0,    "duration_min": 30,  "indoor": true}
+    "religious":  {"cost_kzt": 0,    "duration_min": 30,  "indoor": true},
+    "sport":      {"cost_kzt": 3000, "duration_min": 90,  "indoor": true},
+    "university": {"cost_kzt": 0,    "duration_min": 30,  "indoor": false}
   },
   "overrides": [
     {"match": ["Шымбулак", "Shymbulak", "Шымбұлақ", "Медеу-Шымбулак"], "categories": ["attraction"], "cost_kzt": 12000, "duration_min": 240, "indoor": false, "checked": null},
@@ -31,6 +33,7 @@
     {"match": ["Музей Мороженого", "Ice Cream Museum"], "categories": ["museum"], "duration_min": 60, "indoor": true, "kid_friendly": true, "checked": null},
     {"match": ["Алматинский зоопарк", "Almaty Zoo"], "categories": ["zoo"], "cost_kzt": 2500, "duration_min": 120, "indoor": false, "kid_friendly": true, "checked": null},
     {"match": ["Ботанический сад", "Botanical Garden"], "categories": ["park"], "cost_kzt": 1500, "duration_min": 90, "indoor": false, "checked": null},
-    {"match": ["Парк Первого Президента", "First President"], "categories": ["park"], "cost_kzt": 0, "duration_min": 60, "indoor": false, "checked": null}
+    {"match": ["Парк Первого Президента", "First President"], "categories": ["park"], "cost_kzt": 0, "duration_min": 60, "indoor": false, "checked": null},
+    {"match": ["стадион", "stadium", "Football Land"], "categories": ["sport"], "cost_kzt": 2000, "duration_min": 90, "indoor": false, "checked": null}
   ]
 }

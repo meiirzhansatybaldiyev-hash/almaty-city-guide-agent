@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Гид Алматы">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="/static/app.css?v=7">
+<link rel="stylesheet" href="/static/app.css?v=8">
 <script>
   // theme before first paint, so there is no flash
   document.documentElement.dataset.theme = localStorage.theme ||
@@ -74,6 +74,7 @@
 
     <div class="loc">
       <button type="button" class="icon-btn" id="here">📍 <span data-i18n="here">Я сейчас здесь</span></button>
+      <button type="button" class="icon-btn" id="pick">🗺 <span data-i18n="pick">На карте</span></button>
       <span class="hint" id="locHint" data-i18n="fromCentre">Старт из центра (Панфиловский парк)</span>
     </div>
 
@@ -108,6 +109,6 @@
   <button type="button" data-bar="share">↗<span data-i18n="share">Поделиться</span></button>
 </nav>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="/static/app.js?v=7"></script>
+<script src="/static/app.js?v=8"></script>
 </body>
 </html>

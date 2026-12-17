@@ -110,6 +110,7 @@ textarea { min-height: 92px; resize: vertical; font-size: 15.5px; }
               font-size: 13px; display: grid; place-items: center; border: 2px solid #fff;
               box-shadow: 0 1px 4px rgba(0,0,0,.25); transition: transform .15s; }
 .num-marker.hot { transform: scale(1.35); background: var(--warn); }
+#map.picking { cursor: crosshair; outline: 3px solid var(--accent); outline-offset: -3px; }
 .start-marker { width: 16px; height: 16px; border-radius: 50%; background: #2f6fd6; border: 3px solid #fff;
                 box-shadow: 0 0 0 4px rgba(47,111,214,.25); }
 

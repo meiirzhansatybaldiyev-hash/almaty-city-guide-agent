@@ -16,11 +16,13 @@ const T = {
   ru: {
     title: "Гид по Алматы", subtitle: "Один день в городе: погода, часы работы, маршрут и бюджет",
     heroTitle: "Один день в Алматы — маршрут за минуту", heroSub: "Опишите свой день. Агент проверит погоду, часы работы, дорогу и бюджет.",
-    more: "Ещё настройки", edit: "Изменить", mapBtn: "Карта", stops: "мест", modesN: "видов транспорта",
+    more: "Ещё настройки", inMountains: "в горах", edit: "Изменить", mapBtn: "Карта", stops: "мест", modesN: "видов транспорта",
     presets: "Быстрый старт", what: "Что хотите?", date: "Дата", from: "С", to: "До", budget: "Бюджет",
     interests: "Интересы", transport: "Транспорт", here: "Я сейчас здесь",
     fromCentre: "Старт из центра (Панфиловский парк)", fromHere: "Старт от вас",
     locFail: "Не удалось определить место, старт из центра",
+    pick: "На карте", pickHint: "Нажмите на карту, где начинается день", accuracy: "точность ±{m} м", dragHint: "метку можно перетащить",
+    farAway: "Вы далеко от Алматы ({km} км), старт из центра", locating: "Уточняю место…", fromPoint: "Старт с выбранной точки",
     critic: "Второе мнение: агент-критик проверит план, гид его доработает (дольше и ≈ в 2 раза дороже)",
     code: "Код доступа", go: "Составить план", saved: "Сохранённые планы",
     showMap: "Показать карту", hideMap: "Скрыть карту", noBudget: "без лимита",
@@ -49,11 +51,13 @@ const T = {
   kk: {
     title: "Алматы гиді", subtitle: "Қаладағы бір күн: ауа райы, жұмыс уақыты, бағыт және бюджет",
     heroTitle: "Алматыда бір күн — бір минутта маршрут", heroSub: "Күніңізді сипаттаңыз. Агент ауа райын, жұмыс уақытын, жолды және бюджетті тексереді.",
-    more: "Қосымша баптаулар", edit: "Өзгерту", mapBtn: "Карта", stops: "орын", modesN: "көлік түрі",
+    more: "Қосымша баптаулар", inMountains: "тауда", edit: "Өзгерту", mapBtn: "Карта", stops: "орын", modesN: "көлік түрі",
     presets: "Жылдам бастау", what: "Не қалайсыз?", date: "Күні", from: "Басы", to: "Соңы", budget: "Бюджет",
     interests: "Қызығушылықтар", transport: "Көлік", here: "Мен осындамын",
     fromCentre: "Орталықтан бастау (Панфилов саябағы)", fromHere: "Сізден бастау",
     locFail: "Орынды анықтау мүмкін болмады, орталықтан бастаймыз",
+    pick: "Картадан", pickHint: "Күн басталатын жерді картадан басыңыз", accuracy: "дәлдігі ±{m} м", dragHint: "белгіні жылжытуға болады",
+    farAway: "Сіз Алматыдан алыссыз ({km} км), орталықтан бастаймыз", locating: "Орынды нақтылап жатырмын…", fromPoint: "Таңдалған нүктеден бастау",
     critic: "Екінші пікір: сыншы-агент жоспарды тексереді, гид оны жетілдіреді (ұзағырақ, ≈ 2 есе қымбат)",
     code: "Кіру коды", go: "Жоспар құру", saved: "Сақталған жоспарлар",
     showMap: "Картаны көрсету", hideMap: "Картаны жасыру", noBudget: "шектеусіз",
@@ -82,11 +86,13 @@ const T = {
   en: {
     title: "Almaty City Guide", subtitle: "One day in the city: weather, opening hours, route and budget",
     heroTitle: "One day in Almaty — a route in a minute", heroSub: "Describe your day. The agent checks the weather, opening hours, travel and budget.",
-    more: "More settings", edit: "Edit", mapBtn: "Map", stops: "places", modesN: "transport modes",
+    more: "More settings", inMountains: "mountains", edit: "Edit", mapBtn: "Map", stops: "places", modesN: "transport modes",
     presets: "Quick start", what: "What would you like?", date: "Date", from: "From", to: "To", budget: "Budget",
     interests: "Interests", transport: "Transport", here: "I'm here now",
     fromCentre: "Start in the centre (Panfilov Park)", fromHere: "Start from you",
     locFail: "Could not get your location, starting in the centre",
+    pick: "On the map", pickHint: "Tap the map where your day starts", accuracy: "accuracy ±{m} m", dragHint: "you can drag the pin",
+    farAway: "You are far from Almaty ({km} km), starting in the centre", locating: "Finding you…", fromPoint: "Start from the chosen point",
     critic: "Second opinion: a critic agent reviews the plan and the guide improves it (slower, ≈ 2× the cost)",
     code: "Access code", go: "Plan my day", saved: "Saved plans",
     showMap: "Show map", hideMap: "Hide map", noBudget: "no limit",
@@ -118,6 +124,7 @@ const INTERESTS = {
   art: ["искусство", "өнер", "art"], nature: ["природа", "табиғат", "nature"], mountains: ["горы", "таулар", "mountains"],
   food: ["еда", "тамақ", "food"], shopping: ["шопинг", "сауда", "shopping"], kids: ["для детей", "балаларға", "for kids"],
   culture: ["культура", "мәдениет", "culture"],
+  sport: ["спорт", "спорт", "sport"], universities: ["вузы", "университеттер", "universities"],
 };
 const MODES = {
   walk: ["пешком", "жаяу", "walk", "🚶"], bus: ["автобус", "автобус", "bus", "🚌"], metro: ["метро", "метро", "metro", "🚇"],
@@ -151,7 +158,8 @@ const LI = { ru: 0, kk: 1, en: 2 };
 
 // ---------- state ----------
 let lang = localStorage.lang || "ru";
-let start = null;            // {lat, lon} from geolocation
+let start = null;            // {lat, lon, acc?} from geolocation or picked on the map
+let picking = false;         // next map click sets the start
 let lastRequest = null;      // TripRequest sent last time
 let current = null;          // {request, result} on screen
 let lastPreset = null;  // key of the quick-start button used last (picks the demo plan)
@@ -252,13 +260,59 @@ let bounds = null;  // last plan's bounds; re-applied when a hidden map is shown
 function fit() { map.invalidateSize(false); if (bounds) map.fitBounds(bounds, { padding: [36, 36], maxZoom: 15, animate: false }); }
 const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
 
+// ---------- start point: precise geolocation, or a point picked / dragged on the map ----------
+const startLayer = L.layerGroup().addTo(map);
+const CENTRE = [43.2587, 76.9535];
+const MAX_KM = 40;     // farther than this from the centre: not in Almaty
+const GOOD_M = 30;     // stop waiting once the fix is this precise
+const WAIT_MS = 8000;  // or after this long, keep the best fix seen
+
+function drawStart() {
+  startLayer.clearLayers();
+  if (!start) return;
+  if (start.acc) L.circle([start.lat, start.lon], { radius: start.acc, color: "#2f6fd6", weight: 1, fillOpacity: .08 }).addTo(startLayer);
+  const m = L.marker([start.lat, start.lon], { draggable: true,
+    icon: L.divIcon({ className: "", html: '<div class="start-marker"></div>', iconSize: [16, 16] }) })
+    .bindTooltip(t("dragHint")).addTo(startLayer);
+  m.on("dragend", () => { const p = m.getLatLng(); setStart(p.lat, p.lng, null, "fromPoint"); });
+}
+
+function setStart(lat, lon, acc, label) {
+  const km = Math.round(map.distance(CENTRE, [lat, lon]) / 1000);
+  if (km > MAX_KM) {
+    start = null; drawStart();
+    $("#locHint").textContent = t("farAway").replace("{km}", km);
+    return;
+  }
+  start = { lat: +lat.toFixed(5), lon: +lon.toFixed(5), acc: acc ? Math.round(acc) : null };
+  $("#locHint").textContent = t(label) + (start.acc ? " · " + t("accuracy").replace("{m}", start.acc) : "") + " · " + t("dragHint");
+  drawStart();
+  if (!current) map.setView([start.lat, start.lon], start.acc && start.acc > 500 ? 13 : 15);
+}
+
+// The first GPS fix is often coarse (Wi-Fi / cell); watch for a few seconds and keep the best one.
+function locate() {
+  if (!navigator.geolocation) { $("#locHint").textContent = t("locFail"); return; }
+  $("#locHint").textContent = t("locating");
+  let best = null, id = null, done = false;
+  const finish = () => {
+    if (done) return;
+    done = true; navigator.geolocation.clearWatch(id); clearTimeout(timer);
+    if (best) setStart(best.latitude, best.longitude, best.accuracy, "fromHere");
+    else { start = null; drawStart(); $("#locHint").textContent = t("locFail"); }
+  };
+  const timer = setTimeout(finish, WAIT_MS);
+  id = navigator.geolocation.watchPosition(pos => {
+    if (!best || pos.coords.accuracy < best.accuracy) best = pos.coords;
+    $("#locHint").textContent = t("locating") + " " + t("accuracy").replace("{m}", Math.round(best.accuracy));
+    if (best.accuracy <= GOOD_M) finish();
+  }, () => finish(), { enableHighAccuracy: true, maximumAge: 0, timeout: WAIT_MS });
+}
+
 function drawMap(it, places) {
   layer.clearLayers(); markers = [];
   const pts = [];
-  if (start) {
-    L.marker([start.lat, start.lon], { icon: L.divIcon({ className: "", html: '<div class="start-marker"></div>', iconSize: [16, 16] }) })
-      .bindTooltip(t("fromHere")).addTo(layer);
-  }
+  drawStart();
   let prev = start ? [start.lat, start.lon] : null;
   it.stops.forEach((s, i) => {
     const p = places?.[i];
@@ -309,14 +363,18 @@ function links(s, p) {
 }
 
 // ---------- rendering ----------
-function weatherChips(w) {
+const MOUNTAIN_LAT = 43.185;  // same line as geo.in_mountains on the server
+function weatherChips(w, places) {
   if (!w) return "";
   const out = [];
+  const m = w.mountains, hills = (places || []).some(p => p && p.lat < MOUNTAIN_LAT);
   if (w.kind === "forecast") out.push(`🌡 ${Math.round(w.min_temp_c)}…${Math.round(w.max_temp_c)}°`);
   else if (w.max_temp_c != null) out.push(`🌡 ≈${w.max_temp_c}° (${t("avg")})`);
   if (w.rain_probability_max != null) out.push(`☂ ${t("rain")} ${w.rain_probability_max}%`);
+  if (m && hills) out.push(`🏔 ${t("inMountains")} ${Math.round(m.min_temp_c)}…${Math.round(m.max_temp_c)}°, ☂ ${m.rain_probability_max}%`);
   if (w.sunset) out.push(`🌇 ${t("sunset")} ${w.sunset}`);
-  return `<div class="weather">${out.map(x => `<span>${esc(x)}</span>`).join("")}</div>`;
+  const tip = [w.source, w.note].filter(Boolean).join(" · ");
+  return `<div class="weather" title="${esc(tip)}">${out.map(x => `<span>${esc(x)}</span>`).join("")}</div>`;
 }
 
 function reviewHtml(data) {
@@ -380,7 +438,7 @@ function render(data, request, fromLink = false, note = "") {
     ${it.stops.length ? `<div class="stats"><span>📍 <b>${it.stops.length}</b> ${t("stops")}</span>
       <span>🕒 <b>${esc(it.stops[0].arrive)}–${esc(it.stops.at(-1).leave)}</b></span>
       <span>💰 <b>≈ ${kzt(rep.computed_cost_kzt ?? it.total_cost_kzt)}</b></span></div>` : ""}
-    ${weatherChips(data.weather)}
+    ${weatherChips(data.weather, data.places)}
     <p class="summary">${esc(it.summary)}</p>
     ${it.weather_note ? `<p class="hint">${esc(it.weather_note)}</p>` : ""}
     ${dayRoute(data)}
@@ -636,14 +694,19 @@ $("#theme").addEventListener("click", () => {
   setTiles();
   if (current) drawMap(current.result.itinerary, current.result.places);
 });
-$("#here").addEventListener("click", () => {
-  if (!navigator.geolocation) { $("#locHint").textContent = t("locFail"); return; }
-  $("#locHint").textContent = "…";
-  navigator.geolocation.getCurrentPosition(
-    pos => { start = { lat: +pos.coords.latitude.toFixed(5), lon: +pos.coords.longitude.toFixed(5) };
-             $("#locHint").textContent = t("fromHere"); map.setView([start.lat, start.lon], 13); },
-    () => { start = null; $("#locHint").textContent = t("locFail"); },
-    { enableHighAccuracy: true, timeout: 10000 });
+$("#here").addEventListener("click", locate);
+$("#pick").addEventListener("click", () => {
+  picking = true;
+  $("#locHint").textContent = t("pickHint");
+  $("#mapWrap").classList.remove("collapsed"); $("#mapToggle").classList.remove("hidden");
+  $("#mapWrap").scrollIntoView({ behavior: "smooth", block: "center" });
+  setTimeout(() => map.invalidateSize(false), 50);
+  $("#map").classList.add("picking");
+});
+map.on("click", e => {
+  if (!picking) return;
+  picking = false; $("#map").classList.remove("picking");
+  setStart(e.latlng.lat, e.latlng.lng, null, "fromPoint");
 });
 f.addEventListener("change", moreSum);
 $("#bottomBar").addEventListener("click", e => {
