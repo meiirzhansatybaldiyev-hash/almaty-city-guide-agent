@@ -5,6 +5,8 @@
 const T = {
   ru: {
     title: "Гид по Алматы", subtitle: "Один день в городе: погода, часы работы, маршрут и бюджет",
+    heroTitle: "Один день в Алматы — маршрут за минуту", heroSub: "Опишите свой день. Агент проверит погоду, часы работы, дорогу и бюджет.",
+    more: "Ещё настройки", edit: "Изменить", mapBtn: "Карта", stops: "мест", modesN: "видов транспорта",
     presets: "Быстрый старт", what: "Что хотите?", date: "Дата", from: "С", to: "До", budget: "Бюджет",
     interests: "Интересы", transport: "Транспорт", here: "Я сейчас здесь",
     fromCentre: "Старт из центра (Панфиловский парк)", fromHere: "Старт от вас",
@@ -36,6 +38,8 @@ const T = {
   },
   kk: {
     title: "Алматы гиді", subtitle: "Қаладағы бір күн: ауа райы, жұмыс уақыты, бағыт және бюджет",
+    heroTitle: "Алматыда бір күн — бір минутта маршрут", heroSub: "Күніңізді сипаттаңыз. Агент ауа райын, жұмыс уақытын, жолды және бюджетті тексереді.",
+    more: "Қосымша баптаулар", edit: "Өзгерту", mapBtn: "Карта", stops: "орын", modesN: "көлік түрі",
     presets: "Жылдам бастау", what: "Не қалайсыз?", date: "Күні", from: "Басы", to: "Соңы", budget: "Бюджет",
     interests: "Қызығушылықтар", transport: "Көлік", here: "Мен осындамын",
     fromCentre: "Орталықтан бастау (Панфилов саябағы)", fromHere: "Сізден бастау",
@@ -67,6 +71,8 @@ const T = {
   },
   en: {
     title: "Almaty City Guide", subtitle: "One day in the city: weather, opening hours, route and budget",
+    heroTitle: "One day in Almaty — a route in a minute", heroSub: "Describe your day. The agent checks the weather, opening hours, travel and budget.",
+    more: "More settings", edit: "Edit", mapBtn: "Map", stops: "places", modesN: "transport modes",
     presets: "Quick start", what: "What would you like?", date: "Date", from: "From", to: "To", budget: "Budget",
     interests: "Interests", transport: "Transport", here: "I'm here now",
     fromCentre: "Start in the centre (Panfilov Park)", fromHere: "Start from you",
@@ -109,22 +115,22 @@ const MODES = {
   taxi: ["такси", "такси", "taxi", "🚕"],
 };
 const PRESETS = [
-  { key: "museums", ru: "Музеи и плов", kk: "Мұражай және палау", en: "Museums & plov",
+  { key: "museums", em: "🏛", hint: { ru: "история и казахская кухня", kk: "тарих және қазақ асханасы", en: "history and Kazakh food" }, ru: "Музеи и плов", kk: "Мұражай және палау", en: "Museums & plov",
     text: { ru: "Хочу спокойный день: пара музеев и хороший обед с казахской кухней.",
             kk: "Тыныш күн өткізгім келеді: бірнеше мұражай және қазақ асханасында түскі ас.",
             en: "A calm day: a couple of museums and a good Kazakh lunch." },
     interests: ["museums", "food"], start: "10:00", end: "18:00", budget: 20000 },
-  { key: "mountains", ru: "Горы на весь день", kk: "Таулар, бүкіл күн", en: "Mountains all day",
+  { key: "mountains", em: "🏔", hint: { ru: "Медеу, Шымбулак, виды", kk: "Медеу, Шымбұлақ, көріністер", en: "Medeu, Shymbulak, views" }, ru: "Горы на весь день", kk: "Таулар, бүкіл күн", en: "Mountains all day",
     text: { ru: "Хочу весь день провести в горах: Медеу, Шымбулак, виды и обед.",
             kk: "Күні бойы тауда болғым келеді: Медеу, Шымбұлақ, көрініс және түскі ас.",
             en: "A full day in the mountains: Medeu, Shymbulak, views and lunch." },
     interests: ["mountains", "nature", "food"], start: "09:00", end: "18:00", budget: 40000 },
-  { key: "evening", ru: "Вечер в центре", kk: "Орталықтағы кеш", en: "Evening downtown",
+  { key: "evening", em: "🌆", hint: { ru: "прогулка, ужин, огни города", kk: "серуен, кешкі ас, қала шамдары", en: "a walk, dinner, city lights" }, ru: "Вечер в центре", kk: "Орталықтағы кеш", en: "Evening downtown",
     text: { ru: "Вечер в центре: прогулка, ужин и вид на огни города.",
             kk: "Орталықтағы кеш: серуен, кешкі ас және қала шамдарына көрініс.",
             en: "An evening downtown: a walk, dinner and a view of the city lights." },
     interests: ["culture", "food"], start: "17:00", end: "22:00", budget: 25000 },
-  { key: "kids", ru: "С детьми", kk: "Балалармен", en: "With kids",
+  { key: "kids", em: "🧸", hint: { ru: "интересно и без долгой ходьбы", kk: "қызықты әрі көп жүрмей", en: "fun, not much walking" }, ru: "С детьми", kk: "Балалармен", en: "With kids",
     text: { ru: "День с детьми 6 и 9 лет: чтобы было интересно и не слишком много ходить.",
             kk: "6 және 9 жастағы балалармен бір күн: қызықты және көп жүрмейтіндей.",
             en: "A day with kids aged 6 and 9: fun, without too much walking." },
@@ -138,6 +144,7 @@ let lang = localStorage.lang || "ru";
 let start = null;            // {lat, lon} from geolocation
 let lastRequest = null;      // TripRequest sent last time
 let current = null;          // {request, result} on screen
+let lastPreset = null;  // key of the quick-start button used last (picks the demo plan)
 let swapSkip = {};  // stop index → place ids already swapped away, so each click gives a new place
 const $ = (s, el = document) => el.querySelector(s);
 const t = k => T[lang][k] ?? T.ru[k] ?? k;
@@ -156,10 +163,20 @@ function buildChips() {
   $("#transport").innerHTML = Object.entries(MODES).map(([k, v]) =>
     `<label class="chip"><input type="checkbox" value="${k}" ${modes.includes(k) ? "checked" : ""}>
       <span class="dot" style="background:var(--m-${k})"></span>${v[3]} ${v[LI[lang]]}</label>`).join("");
-  $("#presets").innerHTML = PRESETS.map((p, i) => `<button type="button" class="chip preset" data-i="${i}">${esc(p[lang])}</button>`).join("");
+  $("#presets").innerHTML = PRESETS.map((p, i) => `<button type="button" class="preset-card${p.key === lastPreset ? " on" : ""}" data-i="${i}">
+    <span class="em">${p.em}</span><span><b>${esc(p[lang])}</b><small>${esc(p.hint[lang])}</small></span></button>`).join("");
   $("#legend").innerHTML = Object.entries(MODES).map(([k, v]) =>
     `<span><span class="dot" style="background:var(--m-${k})"></span> ${v[LI[lang]]}</span>`).join("");
   scooterHint();
+  moreSum();
+}
+
+// one line under "More settings": what is chosen without opening it
+function moreSum() {
+  const v = Number(f.budget_kzt.value);
+  const ints = [...document.querySelectorAll("#interests input:checked")].map(i => INTERESTS[i.value][LI[lang]]);
+  const modes = [...document.querySelectorAll("#transport input:checked")].map(i => MODES[i.value][3]);
+  $("#moreSum").textContent = [v ? kzt(v) : t("noBudget"), ints.join(", "), modes.join("")].filter(Boolean).join(" · ");
 }
 
 function scooterHint() {
@@ -187,13 +204,16 @@ function budgetOut() {
   $("#budgetOut").textContent = v ? kzt(v) : t("noBudget");
 }
 
-let lastPreset = null;  // key of the quick-start button used last (picks the demo plan)
 function usePreset(p) {
   lastPreset = p.key;
+  document.querySelectorAll(".preset-card").forEach((b, i) => b.classList.toggle("on", PRESETS[i] === p));
   f.text.value = p.text[lang];
   f.start_time.value = p.start; f.end_time.value = p.end;
   f.budget_kzt.value = p.budget; budgetOut();
   document.querySelectorAll("#interests input").forEach(i => { i.checked = p.interests.includes(i.value); });
+  moreSum();
+  f.scrollIntoView({ behavior: "smooth", block: "start" });
+  $("#go").focus({ preventScroll: true });
 }
 
 function readRequest() {
@@ -308,23 +328,28 @@ function dayRoute(data) {
 function render(data, request, fromLink = false, note = "") {
   current = { result: data, request };
   swapSkip = {};
+  document.body.classList.add("has-plan");
+  $("#bottomBar").classList.remove("hidden");
   const it = data.itinerary, rep = data.report || {};
   const el = $("#result");
   el.classList.remove("hidden");
   $("#mapToggle").classList.remove("hidden");
+  $("#mapWrap").classList.remove("collapsed");  // on a phone the map sits above the plan
+  $("#mapToggle").textContent = t("hideMap");
   const stops = it.stops.map((s, i) => {
     const p = data.places?.[i];
     const mode = MODES[s.travel_mode];
     const leg = i === 0 || !mode ? "" :
-      `<div class="leg"><span class="dot" style="background:var(--m-${s.travel_mode})"></span>
-        ${mode[3]} ${mode[LI[lang]]} · ${s.travel_min} ${t("min")}${s.travel_cost_kzt ? " · ≈" + kzt(s.travel_cost_kzt) : ""}
-        ${p && data.places?.[i - 1] ? `· <a class="leg-link" href="${gisRoute([data.places[i - 1], p], s.travel_mode)}" target="_blank" rel="noopener">${t("gisLeg")}</a>` : ""}</div>`;
+      `<div class="leg${s.travel_mode === "walk" ? " walk" : ""}" style="--c:var(--m-${s.travel_mode})">
+        <span class="mode-ic">${mode[3]}</span><span class="rail"></span><span>${mode[LI[lang]]} · ${s.travel_min} ${t("min")}${s.travel_cost_kzt ? " · ≈" + kzt(s.travel_cost_kzt) : ""}
+        ${p && data.places?.[i - 1] ? `· <a class="leg-link" href="${gisRoute([data.places[i - 1], p], s.travel_mode)}" target="_blank" rel="noopener">${t("gisLeg")}</a>` : ""}</span></div>`;
     return `${leg}
       <div class="stop" data-i="${i}">
-        <div class="n">${i + 1}</div>
-        <div>
-          <div class="t">${esc(s.arrive)}–${esc(s.leave)}${s.est_cost_kzt ? " · ≈" + kzt(s.est_cost_kzt) : ""}</div>
+        <div class="time"><b>${esc(s.arrive)}</b><span>${esc(s.leave)}</span></div>
+        <div class="node"><div class="n">${i + 1}</div></div>
+        <div class="body">
           <h3>${esc(s.name)}</h3>
+          ${s.est_cost_kzt ? `<div class="t">≈ ${kzt(s.est_cost_kzt)}</div>` : ""}
           <p>${esc(s.why)}</p>
           <div class="actions">
             ${links(s, p)}
@@ -342,6 +367,9 @@ function render(data, request, fromLink = false, note = "") {
     ${note ? `<p class="msg wrn">${esc(note)}</p>` : ""}
     <div class="plan-head"><h2>${esc(it.title)}</h2>
       ${rep.score != null ? `<span class="score">${t("checks")}: ${Math.round(rep.score * 100)}%</span>` : ""}</div>
+    ${it.stops.length ? `<div class="stats"><span>📍 <b>${it.stops.length}</b> ${t("stops")}</span>
+      <span>🕒 <b>${esc(it.stops[0].arrive)}–${esc(it.stops.at(-1).leave)}</b></span>
+      <span>💰 <b>≈ ${kzt(rep.computed_cost_kzt ?? it.total_cost_kzt)}</b></span></div>` : ""}
     ${weatherChips(data.weather)}
     <p class="summary">${esc(it.summary)}</p>
     ${it.weather_note ? `<p class="hint">${esc(it.weather_note)}</p>` : ""}
@@ -587,7 +615,7 @@ async function loadFromHash() {
 
 // ---------- events ----------
 f.addEventListener("submit", e => { e.preventDefault(); run({ request: readRequest(), critic: f.critic.checked }); });
-f.budget_kzt.addEventListener("input", budgetOut);
+f.budget_kzt.addEventListener("input", () => { budgetOut(); moreSum(); });
 f.date.addEventListener("change", scooterHint);
 $("#transport").addEventListener("change", scooterHint);
 $("#presets").addEventListener("click", e => { const b = e.target.closest("[data-i]"); if (b) usePreset(PRESETS[b.dataset.i]); });
@@ -606,6 +634,19 @@ $("#here").addEventListener("click", () => {
              $("#locHint").textContent = t("fromHere"); map.setView([start.lat, start.lon], 13); },
     () => { start = null; $("#locHint").textContent = t("locFail"); },
     { enableHighAccuracy: true, timeout: 10000 });
+});
+f.addEventListener("change", moreSum);
+$("#bottomBar").addEventListener("click", e => {
+  const b = e.target.closest("[data-bar]");
+  if (!b || !current) return;
+  const act = b.dataset.bar;
+  if (act === "edit") f.scrollIntoView({ behavior: "smooth", block: "start" });
+  if (act === "map") {
+    $("#mapWrap").classList.remove("collapsed"); $("#mapToggle").textContent = t("hideMap");
+    $("#mapWrap").scrollIntoView({ behavior: "smooth", block: "start" }); setTimeout(fit, 50);
+  }
+  if (act === "ics") downloadIcs(current.result, current.request);
+  if (act === "share") share(false);
 });
 $("#mapToggle").addEventListener("click", () => {
   const wrap = $("#mapWrap");

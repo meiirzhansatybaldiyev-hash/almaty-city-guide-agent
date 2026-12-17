@@ -95,6 +95,18 @@ revision round) against ≈ $0.17 average for the planner alone — the critic i
 The first full critic eval stopped at case 1: the API balance ran out. `run_eval.py` now
 saves after every case and stops cleanly on API errors, so a rerun with `--add-to` continues.
 
+## 2026-12-17 — New look for the defense: hero, two-step form, timeline, phone layout
+The page opened with a long form, so it was not clear at a glance what the app does. Now:
+a hero block ("One day in Almaty — a route in a minute") with four quick-start cards; the form
+shows only the wish, date and times, the rest is under "More settings" with a one-line summary of
+what is chosen; the plan is a timeline (time | rail coloured by transport mode | card) with a
+stats line (stops, hours, total). Colours moved from sage-green to an Almaty palette (Alatau
+blue, snow background, green for passed checks); icons redrawn in the same colours (Pillow,
+used once on a dev machine, not a dependency). On a phone: the map sits above the plan, the
+"Make a plan" button sticks to the bottom of the form, and a bottom bar (edit, map, calendar,
+share) appears once there is a plan. CSS/JS links carry `?v=` so phones and the service worker
+pick up the new files. Only `static/` changed; server, agent and validator are untouched.
+
 ## 2026-12-17 — Quick swap of one stop without the LLM
 "🔄 Replace" asks the agent again: good for a wish ("a plov café"), but it costs a Gemini call and
 up to a minute. "🔀 Similar" (`POST /api/swap`, `guide/swap.py`) is deterministic: candidates are

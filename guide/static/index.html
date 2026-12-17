@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Almaty City Guide Agent</title>
 <meta name="description" content="Один день в Алматы: погода, часы работы, маршрут и бюджет.">
-<meta name="theme-color" content="#3f7d6e">
+<meta name="theme-color" content="#1f6fae">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/static/icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/static/icons/icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Гид Алматы">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="/static/app.css">
+<link rel="stylesheet" href="/static/app.css?v=6">
 <script>
   // theme before first paint, so there is no flash
   document.documentElement.dataset.theme = localStorage.theme ||
@@ -24,7 +24,6 @@
   <img class="logo" src="/static/icons/icon.svg" alt="">
   <div>
     <h1 data-i18n="title">Гид по Алматы</h1>
-    <p data-i18n="subtitle">Один день в городе: погода, часы работы, маршрут и бюджет</p>
   </div>
   <div class="tools">
     <select id="lang" class="icon-btn" aria-label="Language">
@@ -33,10 +32,19 @@
     <button id="theme" class="icon-btn" type="button" aria-label="Theme">◐</button>
   </div>
 </header>
+<section class="hero" id="hero">
+  <svg class="mountains" viewBox="0 0 1200 220" preserveAspectRatio="none" aria-hidden="true">
+    <path d="M0 220 L0 150 L120 90 L210 135 L330 40 L430 120 L520 80 L640 150 L760 55 L880 130 L980 85 L1090 140 L1200 100 L1200 220 Z" opacity=".18"/>
+    <path d="M0 220 L0 185 L150 130 L260 170 L390 105 L500 165 L610 125 L740 180 L860 120 L990 175 L1100 140 L1200 165 L1200 220 Z" opacity=".28"/>
+  </svg>
+  <div class="hero-text">
+    <h2 data-i18n="heroTitle">Один день в Алматы — маршрут за минуту</h2>
+    <p data-i18n="heroSub">Опишите свой день. Агент проверит погоду, часы работы, дорогу и бюджет.</p>
+  </div>
+  <div class="preset-cards" id="presets"></div>
+</section>
 <main>
   <form id="f" class="card">
-    <span class="lbl" data-i18n="presets">Быстрый старт</span>
-    <div class="chips" id="presets"></div>
 
     <label for="text" data-i18n="what">Что хотите?</label>
     <textarea id="text" name="text" required></textarea>
@@ -49,6 +57,8 @@
       </div>
     </div>
 
+    <details class="more" id="more">
+    <summary><span data-i18n="more">Ещё настройки</span> <span class="more-sum" id="moreSum"></span></summary>
     <label data-i18n="budget">Бюджет</label>
     <div class="budget">
       <input type="range" name="budget_kzt" min="0" max="100000" step="1000" value="25000">
@@ -69,6 +79,7 @@
 
     <label class="opt"><input type="checkbox" name="critic">
       <span data-i18n="critic">Второе мнение: агент-критик проверит план, гид его доработает (дольше и ≈ в 2 раза дороже)</span></label>
+    </details>
 
     <div id="codeRow" class="hidden">
       <label data-i18n="code">Код доступа</label><input name="code" autocomplete="off">
@@ -81,7 +92,7 @@
   </form>
 
   <section class="out">
-    <button type="button" class="btn ghost mobile-only hidden" id="mapToggle" data-i18n="showMap">Показать карту</button>
+    <button type="button" class="btn ghost mobile-only hidden" id="mapToggle" data-i18n="hideMap">Скрыть карту</button>
     <div id="mapWrap" class="collapsed">
       <div id="map"></div>
       <div class="legend" id="legend"></div>
@@ -90,7 +101,13 @@
     <div class="card hidden" id="result"></div>
   </section>
 </main>
+<nav class="bottom-bar hidden" id="bottomBar">
+  <button type="button" data-bar="edit">✏️<span data-i18n="edit">Изменить</span></button>
+  <button type="button" data-bar="map">🗺<span data-i18n="mapBtn">Карта</span></button>
+  <button type="button" data-bar="ics">📅<span data-i18n="calendar">В календарь</span></button>
+  <button type="button" data-bar="share">↗<span data-i18n="share">Поделиться</span></button>
+</nav>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="/static/app.js"></script>
+<script src="/static/app.js?v=6"></script>
 </body>
 </html>

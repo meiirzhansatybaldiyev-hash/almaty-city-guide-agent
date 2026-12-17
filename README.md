@@ -64,7 +64,8 @@ uvicorn guide.app:app --reload
 
 Open http://127.0.0.1:8000.
 
-What the page can do: quick-start presets, transport choice (walk, bus, metro, scooter, own car,
+What the page can do: a start screen with quick-start cards, a short form with "more settings",
+the plan as a timeline, a phone layout with a bottom bar, transport choice (walk, bus, metro, scooter, own car,
 taxi), "I'm here now" start point, live list of the agent's steps, weather / sunset chips,
 numbered map with a colour per transport mode, 2GIS / route / taxi links per stop, "replace this
 stop" (by the agent, with a wish) or "similar place" (instant, no LLM), "shift the day an hour earlier / later" (re-checked without the LLM), "add to calendar"
