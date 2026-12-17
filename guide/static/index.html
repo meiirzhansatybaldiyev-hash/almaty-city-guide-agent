@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Гид Алматы">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="/static/app.css?v=9">
+<link rel="stylesheet" href="/static/app.css?v=10">
 <script>
   // theme before first paint, so there is no flash
   document.documentElement.dataset.theme = localStorage.theme ||
@@ -89,7 +89,10 @@
     <button class="btn" id="go" data-i18n="go">Составить план</button>
     <p class="hint" id="status" role="status"></p>
 
-    <div class="history hidden" id="history"><h3 data-i18n="saved">Сохранённые планы</h3><div></div></div>
+    <div class="history hidden" id="history">
+      <div class="history-head"><h3 data-i18n="saved">Сохранённые планы</h3>
+        <button type="button" class="clear-h" id="clearHistory">🗑 <span data-i18n="clearHistory">Очистить</span></button></div>
+      <div class="history-list"></div></div>
   </form>
 
   <section class="out">
@@ -109,6 +112,6 @@
   <button type="button" data-bar="share">↗<span data-i18n="share">Поделиться</span></button>
 </nav>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="/static/app.js?v=9"></script>
+<script src="/static/app.js?v=10"></script>
 </body>
 </html>

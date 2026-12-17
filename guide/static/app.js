@@ -24,7 +24,7 @@ const T = {
     pick: "На карте", pickHint: "Нажмите на карту, где начинается день", accuracy: "точность ±{m} м", dragHint: "метку можно перетащить",
     farAway: "Вы далеко от Алматы ({km} км), старт из центра", locating: "Уточняю место…", fromPoint: "Старт с выбранной точки",
     critic: "Второе мнение: агент-критик проверит план, гид его доработает (дольше и ≈ в 2 раза дороже)",
-    code: "Код доступа", go: "Составить план", saved: "Сохранённые планы",
+    code: "Код доступа", go: "Составить план", saved: "Сохранённые планы", clearHistory: "Очистить", clearAsk: "Удалить все сохранённые планы ({n})? Это нельзя отменить.",
     showMap: "Показать карту", hideMap: "Скрыть карту", noBudget: "без лимита",
     scooterOff: "Сейчас не сезон самокатов (обычно апрель–октябрь): агент их не предложит.",
     estimate: "Цены — оценки, проверяйте перед поездкой.",
@@ -59,7 +59,7 @@ const T = {
     pick: "Картадан", pickHint: "Күн басталатын жерді картадан басыңыз", accuracy: "дәлдігі ±{m} м", dragHint: "белгіні жылжытуға болады",
     farAway: "Сіз Алматыдан алыссыз ({km} км), орталықтан бастаймыз", locating: "Орынды нақтылап жатырмын…", fromPoint: "Таңдалған нүктеден бастау",
     critic: "Екінші пікір: сыншы-агент жоспарды тексереді, гид оны жетілдіреді (ұзағырақ, ≈ 2 есе қымбат)",
-    code: "Кіру коды", go: "Жоспар құру", saved: "Сақталған жоспарлар",
+    code: "Кіру коды", go: "Жоспар құру", saved: "Сақталған жоспарлар", clearHistory: "Тазалау", clearAsk: "Барлық сақталған жоспарларды ({n}) жою керек пе? Мұны қайтару мүмкін емес.",
     showMap: "Картаны көрсету", hideMap: "Картаны жасыру", noBudget: "шектеусіз",
     scooterOff: "Қазір самокат маусымы емес (әдетте сәуір–қазан): агент оларды ұсынбайды.",
     estimate: "Бағалар — болжам, сапар алдында тексеріңіз.",
@@ -94,7 +94,7 @@ const T = {
     pick: "On the map", pickHint: "Tap the map where your day starts", accuracy: "accuracy ±{m} m", dragHint: "you can drag the pin",
     farAway: "You are far from Almaty ({km} km), starting in the centre", locating: "Finding you…", fromPoint: "Start from the chosen point",
     critic: "Second opinion: a critic agent reviews the plan and the guide improves it (slower, ≈ 2× the cost)",
-    code: "Access code", go: "Plan my day", saved: "Saved plans",
+    code: "Access code", go: "Plan my day", saved: "Saved plans", clearHistory: "Clear", clearAsk: "Delete all saved plans ({n})? This cannot be undone.",
     showMap: "Show map", hideMap: "Hide map", noBudget: "no limit",
     scooterOff: "Not scooter season now (usually April–October): the agent will not suggest them.",
     estimate: "Prices are estimates, check before you go.",
@@ -658,8 +658,13 @@ function renderHistory() {
   const all = JSON.parse(localStorage.plans || "[]");
   const box = $("#history");
   box.classList.toggle("hidden", !all.length);
-  $("div", box).innerHTML = all.map((x, i) =>
+  $(".history-list", box).innerHTML = all.map((x, i) =>
     `<button type="button" data-h="${i}">${esc(x.result.itinerary.title)}<br><small>${esc(x.request?.date || "")} · ${x.result.itinerary.stops.length} ⦁</small></button>`).join("");
+  $("#clearHistory").onclick = () => {
+    if (!confirm(t("clearAsk").replace("{n}", all.length))) return;
+    localStorage.removeItem("plans");
+    renderHistory();
+  };
   box.querySelectorAll("[data-h]").forEach(b => b.onclick = () => {
     const x = all[Number(b.dataset.h)];
     start = x.request?.start_lat ? { lat: x.request.start_lat, lon: x.request.start_lon } : null;
