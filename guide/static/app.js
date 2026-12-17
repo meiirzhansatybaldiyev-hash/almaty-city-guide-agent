@@ -2,7 +2,9 @@
 "use strict";
 
 // An old page from a cache with this newer script: load the current page once instead of breaking.
-if (!document.getElementById("bottomBar")) {
+// APP_VERSION must equal <meta name="app-version"> in index.html (and the ?v= of the links there).
+const APP_VERSION = "11";
+if (document.querySelector('meta[name="app-version"]')?.content !== APP_VERSION) {
   if (!sessionStorage.freshTry) {
     sessionStorage.freshTry = "1";
     location.replace("/?fresh=" + Date.now() + location.hash);

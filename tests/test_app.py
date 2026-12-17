@@ -185,3 +185,15 @@ def test_index_and_sw_are_not_cached():
     client = TestClient(app_mod.app)
     assert client.get("/").headers["cache-control"] == "no-cache"
     assert client.get("/sw.js").headers["cache-control"] == "no-cache"
+
+
+def test_page_and_script_versions_match():
+    """A cached old page with a newer app.js reloads itself; that only works if the numbers agree."""
+    import re
+    from pathlib import Path
+    static = Path(app_mod.__file__).parent / "static"
+    html = (static / "index.html").read_text(encoding="utf-8")
+    js = (static / "app.js").read_text(encoding="utf-8")
+    meta = re.search(r'name="app-version" content="(\d+)"', html).group(1)
+    assert re.search(r'const APP_VERSION = "(\d+)"', js).group(1) == meta
+    assert set(re.findall(r"\?v=(\d+)", html)) == {meta}

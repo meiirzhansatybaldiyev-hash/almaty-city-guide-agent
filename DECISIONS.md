@@ -137,6 +137,10 @@ elements the old page does not have and stopped on the first one. Fixes: `/` is 
 copy from the HTTP cache; and `app.js` checks for the new layout first: on an old page it loads
 `/?fresh=…` once instead of failing. Tested by opening the old page with the new script.
 Lesson: check a front-end change as a returning visitor too, not only with an empty cache.
+Update 2026-12-18 (Aruzhan): it happened again after the "clear saved plans" button, because the
+check looked for one element (the bottom bar) that the previous page also had. Now the page and
+the script carry one version number (`<meta name="app-version">` = `APP_VERSION` = the `?v=` of
+the links); any mismatch reloads the current page once. A test keeps the three numbers equal.
 
 ## 2026-12-17 — New look for the defense: hero, two-step form, timeline, phone layout
 The page opened with a long form, so it was not clear at a glance what the app does. Now:
