@@ -78,7 +78,8 @@ class SwapBody(BaseModel):
 
 @app.get("/")
 def index() -> FileResponse:
-    return FileResponse(STATIC / "index.html")
+    # no-cache: a phone must not keep an old page that no longer matches the current app.js
+    return FileResponse(STATIC / "index.html", headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/manifest.webmanifest")

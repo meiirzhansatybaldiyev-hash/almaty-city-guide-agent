@@ -95,6 +95,16 @@ revision round) against ≈ $0.17 average for the planner alone — the critic i
 The first full critic eval stopped at case 1: the API balance ran out. `run_eval.py` now
 saves after every case and stops cleanly on API errors, so a rerun with `--add-to` continues.
 
+## 2026-12-17 — Agent mistake: the new look broke the site for returning visitors
+After the redesign the site "did not work" for the user, while it worked for the coding agent
+(it had cleared its cache before checking). Cause: a browser kept the old `index.html`, which asks
+for `/static/app.js` without a version; the server gave it the new script, which looked for
+elements the old page does not have and stopped on the first one. Fixes: `/` is sent with
+`Cache-Control: no-cache`; the service worker revalidates pages and code instead of taking a
+copy from the HTTP cache; and `app.js` checks for the new layout first: on an old page it loads
+`/?fresh=…` once instead of failing. Tested by opening the old page with the new script.
+Lesson: check a front-end change as a returning visitor too, not only with an empty cache.
+
 ## 2026-12-17 — New look for the defense: hero, two-step form, timeline, phone layout
 The page opened with a long form, so it was not clear at a glance what the app does. Now:
 a hero block ("One day in Almaty — a route in a minute") with four quick-start cards; the form

@@ -2,7 +2,7 @@
 // Pages and code: network first, cache as fallback. Leaflet from unpkg: cache first.
 // Map tiles are not cached by us (OSM tile policy), the browser's HTTP cache handles them.
 // The API is never cached: every plan is made fresh by the agent.
-const VERSION = "guide-v6";
+const VERSION = "guide-v7";
 const SHELL = ["/", "/static/app.css", "/static/app.js", "/static/icons/icon.svg",
                "/static/icons/icon-192.png", "/manifest.webmanifest"];
 
@@ -27,7 +27,8 @@ self.addEventListener("fetch", e => {
 async function networkFirst(req) {
   const cache = await caches.open(VERSION);
   try {
-    const res = await fetch(req);
+    // revalidate, never an old HTTP-cached copy (a navigation Request cannot take options, so pass the URL)
+    const res = await fetch(req.url, { cache: "no-cache", credentials: "same-origin" });
     if (res.ok) cache.put(req, res.clone());
     return res;
   } catch {

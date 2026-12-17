@@ -179,3 +179,9 @@ def test_swap_bad_index_and_nothing_left(monkeypatch):
     assert client.post("/api/swap", json={"request": req, "itinerary": it, "stop_index": 9}).status_code == 400
     monkeypatch.setattr(app_mod, "swap", lambda *a: None)
     assert client.post("/api/swap", json={"request": req, "itinerary": it, "stop_index": 1}).status_code == 404
+
+
+def test_index_and_sw_are_not_cached():
+    client = TestClient(app_mod.app)
+    assert client.get("/").headers["cache-control"] == "no-cache"
+    assert client.get("/sw.js").headers["cache-control"] == "no-cache"

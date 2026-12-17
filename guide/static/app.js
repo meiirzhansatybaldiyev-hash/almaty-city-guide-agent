@@ -1,6 +1,16 @@
 // Almaty City Guide — web app (PWA). No build step, no framework.
 "use strict";
 
+// An old page from a cache with this newer script: load the current page once instead of breaking.
+if (!document.getElementById("bottomBar")) {
+  if (!sessionStorage.freshTry) {
+    sessionStorage.freshTry = "1";
+    location.replace("/?fresh=" + Date.now() + location.hash);
+  }
+  throw new Error("Old cached page, reloading the current one.");
+}
+sessionStorage.removeItem("freshTry");
+
 // ---------- texts (RU / KZ / EN) ----------
 const T = {
   ru: {
