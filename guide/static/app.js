@@ -3,7 +3,7 @@
 
 // An old page from a cache with this newer script: load the current page once instead of breaking.
 // APP_VERSION must equal <meta name="app-version"> in index.html (and the ?v= of the links there).
-const APP_VERSION = "11";
+const APP_VERSION = "12";
 if (document.querySelector('meta[name="app-version"]')?.content !== APP_VERSION) {
   if (!sessionStorage.freshTry) {
     sessionStorage.freshTry = "1";
@@ -38,7 +38,7 @@ const T = {
     save: "Сохранить", savedOk: "Сохранено", newPlan: "Новый план", calls: "Вызовы инструментов",
     turns: "ходов", error: "Ошибка", sunset: "закат", rain: "осадки", avg: "средняя за месяц",
     criticTitle: "Агент-критик", revised: "план исправлен по замечаниям", approved: "одобрено",
-    keptFirst: "исправление не прошло проверки, оставлен исходный план", major: "важно", minor: "мелочь",
+    keptFirst: "исправление не прошло проверки, оставлен исходный план", criticFailed: "Критик не успел ответить (лимит или время ожидания модели). Показан план гида, он прошёл все проверки.", major: "важно", minor: "мелочь",
     shared: "Это план по ссылке. Можно составить свой.",
     demoBtn: "Показать готовый пример", demoNote: "Пример: план составлен агентом заранее, на {date}. Сейчас живой агент недоступен — попробуйте позже.",
     shiftDay: "Сдвинуть день", earlier: "◀ на час раньше", later: "на час позже ▶", shifted: "День сдвинут, часы работы перепроверены",
@@ -73,7 +73,7 @@ const T = {
     save: "Сақтау", savedOk: "Сақталды", newPlan: "Жаңа жоспар", calls: "Құралдарды шақыру",
     turns: "қадам", error: "Қате", sunset: "күн батуы", rain: "жауын", avg: "айлық орташа",
     criticTitle: "Сыншы-агент", revised: "жоспар ескертулер бойынша түзетілді", approved: "мақұлданды",
-    keptFirst: "түзету тексеруден өтпеді, бастапқы жоспар қалды", major: "маңызды", minor: "ұсақ",
+    keptFirst: "түзету тексеруден өтпеді, бастапқы жоспар қалды", criticFailed: "Сыншы жауап бере алмады (модель лимиті немесе күту уақыты). Гидтің жоспары көрсетілген, ол барлық тексеруден өтті.", major: "маңызды", minor: "ұсақ",
     shared: "Бұл сілтеме бойынша жоспар. Өз жоспарыңызды құра аласыз.",
     demoBtn: "Дайын мысалды көрсету", demoNote: "Мысал: жоспарды агент алдын ала, {date} күнге құрған. Қазір агент қолжетімсіз — кейінірек көріңіз.",
     shiftDay: "Күнді жылжыту", earlier: "◀ бір сағат ерте", later: "бір сағат кеш ▶", shifted: "Күн жылжытылды, жұмыс уақыты қайта тексерілді",
@@ -108,7 +108,7 @@ const T = {
     save: "Save", savedOk: "Saved", newPlan: "New plan", calls: "Tool calls",
     turns: "turns", error: "Error", sunset: "sunset", rain: "rain", avg: "monthly average",
     criticTitle: "Critic agent", revised: "plan revised after the review", approved: "approved",
-    keptFirst: "the revision failed the checks, the first plan was kept", major: "major", minor: "minor",
+    keptFirst: "the revision failed the checks, the first plan was kept", criticFailed: "The critic could not answer (model limit or timeout). Showing the guide's plan, which passed all checks.", major: "major", minor: "minor",
     shared: "This plan came from a link. You can make your own.",
     demoBtn: "Show a ready example", demoNote: "Example: the agent made this plan in advance, for {date}. The live agent is not available right now — try later.",
     shiftDay: "Shift the day", earlier: "◀ an hour earlier", later: "an hour later ▶", shifted: "Day shifted, opening hours re-checked",
@@ -398,7 +398,8 @@ function weatherChips(w, places) {
 
 function reviewHtml(data) {
   const rv = data.review;
-  if (!rv) return "";
+  if (!rv) return data.critic_error
+    ? `<div class="review"><h3>${t("criticTitle")}</h3><p style="margin:0">${t("criticFailed")}</p></div>` : "";
   const verdict = data.revised ? t("revised") : rv.verdict === "approve" ? t("approved") : t("keptFirst");
   const issues = (rv.issues || []).map(i =>
     `<li><b>${i.severity === "major" ? t("major") : t("minor")}</b>: ${esc(i.problem)} → ${esc(i.suggestion)}</li>`).join("");
@@ -496,7 +497,7 @@ function render(data, request, fromLink = false, note = "") {
 function stepLabel(e) {
   const s = T[lang].steps;
   if (e.stage === "backup") return s.backup.replace("{model}", e.model);
-  if (e.stage) return { critic: s.critic, revise: s.revise, fix: s.fix, cached: s.cached }[e.stage] || e.stage;
+  if (e.stage) return { critic: s.critic, revise: s.revise, fix: s.fix, cached: s.cached, critic_failed: t("criticTitle") + " ✗" }[e.stage] || e.stage;
   let label = s[e.tool] || e.tool;
   const inp = e.input || {};
   if (e.tool === "search_places") {

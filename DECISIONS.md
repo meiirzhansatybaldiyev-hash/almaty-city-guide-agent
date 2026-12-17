@@ -2,6 +2,7 @@
 
 Format: date — decision — why — (who). Add entries where the agent was wrong and how we noticed.
 
+
 ## 2026-11 — First prototype: Gemini notebook, n8n idea (history)
 The proposal named an n8n AI Agent; the first working code was `notebooks/prototype_gemini.ipynb`:
 one Gemini call with 5 places hard-coded in the prompt, no tools, no evaluation.
@@ -94,6 +95,16 @@ it holds in both). Cost: the first real run cost ≈ $0.31 (critic ≈ $0.07 + t
 revision round) against ≈ $0.17 average for the planner alone — the critic is opt-in.
 The first full critic eval stopped at case 1: the API balance ran out. `run_eval.py` now
 saves after every case and stops cleanly on API errors, so a rerun with `--add-to` continues.
+
+## 2026-12-18 — The critic may fail; the plan must not (Aruzhan)
+
+With "second opinion" on, a request makes about twice as many model calls. On the server the main
+Gemini model allows only 20 requests a day and can be slow, so the critic sometimes hit the quota or
+a timeout. That error was not caught, and the user got an error instead of a plan that had already
+passed all validator checks. Now an error in the critic, or in the planner's revision after the
+review, keeps the last valid plan, records `critic_error`, and the page says the critic could not
+answer. Errors without the critic still fail as before (there is no plan to keep). Stream errors
+are now printed to the server log, so the next failure can be read on Render. Tests: 3 new.
 
 ## 2026-12-18 — Weather that works on the server, and for the mountains
 On Render every plan showed "≈1° (monthly average)": Open-Meteo answered the server with an HTTP

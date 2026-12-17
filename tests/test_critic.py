@@ -105,3 +105,32 @@ def test_events_and_edit_mode():
                    ("critic", "submit_review"), (None, "revise"), ("planner", "submit_itinerary")]
     first = client.requests[0]["messages"][0]["content"]
     assert "EDIT of an existing plan" in first and "Replace stop 3 (Кок-Тобе)" in first and "в горах" in first
+
+
+def test_critic_failure_keeps_the_valid_plan():
+    """Quota or timeout in the critic must not throw away a plan that passed every check."""
+    events = []
+    client = FakeClient([response(tool_use("a", "submit_itinerary", GOOD)), RuntimeError("429 quota")])
+    res = plan_day(REQ, client=client, corpus=corpus(), weather_fn=dry_weather, model="m", critic=True,
+                   on_event=events.append)
+    assert res.itinerary is not None and res.report.score == 1.0 and res.error is None
+    assert res.review is None and "429" in res.critic_error
+    assert {"stage": "critic_failed"} in events and res.to_dict()["critic_error"]
+
+
+def test_revision_failure_keeps_the_reviewed_plan():
+    res, _ = run([
+        response(tool_use("a", "submit_itinerary", GOOD)),
+        response(tool_use("r", "submit_review", review("revise"))),
+        TimeoutError("model too slow"),
+    ])
+    assert res.itinerary.stops[1].place_id == "node/2" and not res.revised
+    assert res.review["verdict"] == "revise" and "revision failed" in res.critic_error
+
+
+def test_planner_failure_without_critic_still_raises():
+    import pytest
+
+    client = FakeClient([RuntimeError("429 quota")])
+    with pytest.raises(RuntimeError):
+        plan_day(REQ, client=client, corpus=corpus(), weather_fn=dry_weather, model="m", critic=True)

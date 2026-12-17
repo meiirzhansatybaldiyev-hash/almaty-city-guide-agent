@@ -258,9 +258,11 @@ def api_plan_stream(body: PlanBody, request: Request,
             cache_put(key, out)
             q.put({"type": "result", **out})
         except RuntimeError as exc:
+            print(f"plan error (critic={body.critic}): {exc}", flush=True)  # visible in the Render log
             q.put({"type": "error", "status": 502, "detail": str(exc)})
         except Exception as exc:  # noqa: BLE001
             status, detail = _error(exc) or (500, f"{type(exc).__name__}: {exc}")
+            print(f"plan error (critic={body.critic}): {status} {detail}", flush=True)
             q.put({"type": "error", "status": status, "detail": detail})
         q.put(None)
 

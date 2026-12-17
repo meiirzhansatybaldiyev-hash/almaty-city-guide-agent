@@ -65,4 +65,7 @@ class FakeClient:
     def _create(self, **kwargs):
         # copy: the agent mutates the list after the call
         self.requests.append({**kwargs, "messages": list(kwargs["messages"])})
-        return self._responses.pop(0)
+        r = self._responses.pop(0)
+        if isinstance(r, Exception):  # scripted failure: quota, timeout
+            raise r
+        return r

@@ -67,6 +67,7 @@ class AgentResult:
     critic_usage: dict | None = None
     revised: bool = False  # the planner changed the plan after the review and we kept it
     first_itinerary: Itinerary | None = None  # the plan before the critic's review
+    critic_error: str | None = None  # the critic or the revision failed; the planner's plan is kept
 
     def to_dict(self) -> dict:
         return {
@@ -82,6 +83,7 @@ class AgentResult:
             "critic_usage": self.critic_usage,
             "revised": self.revised,
             "first_itinerary": self.first_itinerary.model_dump() if self.first_itinerary else None,
+            "critic_error": self.critic_error,
         }
 
 
@@ -169,7 +171,15 @@ def plan_day(
     while turn < max_turns:
         turn += 1
         result.turns = turn
-        resp = _create(client, model, messages, effort)
+        try:
+            resp = _create(client, model, messages, effort)
+        except Exception as exc:  # noqa: BLE001
+            if best is None:
+                raise
+            # the model failed during the critic's revision (quota, timeout): keep the reviewed plan
+            result.critic_error = f"revision failed: {type(exc).__name__}: {exc}"[:300]
+            emit({"stage": "critic_failed"})
+            break
         usage = getattr(resp, "usage", None)
         if usage is not None:
             for k in USAGE_FIELDS:
@@ -208,7 +218,13 @@ def plan_day(
                 if done and critic and not reviewed and not result.report.errors:
                     reviewed = True
                     emit({"stage": "critic"})
-                    feedback = _run_critic(req, ctx, client, result, emit, model)
+                    try:
+                        feedback = _run_critic(req, ctx, client, result, emit, model)
+                    except Exception as exc:  # noqa: BLE001
+                        # quota or timeout in the critic: the plan is valid, so return it without a review
+                        result.critic_error = f"{type(exc).__name__}: {exc}"[:300]
+                        emit({"stage": "critic_failed"})
+                        feedback = None
                     if feedback:
                         emit({"stage": "revise", "review": result.review})
                         best = (result.itinerary, result.report)
