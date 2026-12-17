@@ -274,7 +274,7 @@ function drawStart() {
   const m = L.marker([start.lat, start.lon], { draggable: true,
     icon: L.divIcon({ className: "", html: '<div class="start-marker"></div>', iconSize: [16, 16] }) })
     .bindTooltip(t("dragHint")).addTo(startLayer);
-  m.on("dragend", () => { const p = m.getLatLng(); setStart(p.lat, p.lng, null, "fromPoint"); });
+  m.on("dragend", () => { const p = m.getLatLng(); locateRun++; setStart(p.lat, p.lng, null, "fromPoint"); });
 }
 
 function setStart(lat, lon, acc, label) {
@@ -291,22 +291,39 @@ function setStart(lat, lon, acc, label) {
 }
 
 // The first GPS fix is often coarse (Wi-Fi / cell); watch for a few seconds and keep the best one.
-function locate() {
-  if (!navigator.geolocation) { $("#locHint").textContent = t("locFail"); return; }
+// auto = on page open: quiet on failure (start in the centre), and never asks again after a "no"
+let locateRun = 0;  // a newer locate or a point picked by hand makes an older locate's result stale
+function locate(auto = false) {
+  if (!navigator.geolocation) { if (!auto) $("#locHint").textContent = t("locFail"); return; }
+  if (!auto) localStorage.removeItem("geoDenied");
+  const run = ++locateRun;
   $("#locHint").textContent = t("locating");
   let best = null, id = null, done = false;
-  const finish = () => {
+  const finish = err => {
     if (done) return;
     done = true; navigator.geolocation.clearWatch(id); clearTimeout(timer);
+    if (err?.code === 1) localStorage.geoDenied = "1";  // PERMISSION_DENIED
+    if (run !== locateRun) return;
     if (best) setStart(best.latitude, best.longitude, best.accuracy, "fromHere");
-    else { start = null; drawStart(); $("#locHint").textContent = t("locFail"); }
+    else if (!start) { drawStart(); $("#locHint").textContent = t(auto ? "fromCentre" : "locFail"); }
   };
   const timer = setTimeout(finish, WAIT_MS);
   id = navigator.geolocation.watchPosition(pos => {
     if (!best || pos.coords.accuracy < best.accuracy) best = pos.coords;
     $("#locHint").textContent = t("locating") + " " + t("accuracy").replace("{m}", Math.round(best.accuracy));
     if (best.accuracy <= GOOD_M) finish();
-  }, () => finish(), { enableHighAccuracy: true, maximumAge: 0, timeout: WAIT_MS });
+  }, err => finish(err), { enableHighAccuracy: true, maximumAge: 0, timeout: WAIT_MS });
+}
+
+// On page open: find the user without a click, unless they said no before, the page is a shared
+// plan, or the browser already blocks geolocation for this site.
+async function autoLocate() {
+  if (!navigator.geolocation || !isSecureContext || localStorage.geoDenied || location.hash.length > 1) return;
+  try {
+    const p = await navigator.permissions?.query({ name: "geolocation" });
+    if (p?.state === "denied") return;
+  } catch { /* old Safari: no permissions API, just try */ }
+  locate(true);
 }
 
 function drawMap(it, places) {
@@ -694,7 +711,7 @@ $("#theme").addEventListener("click", () => {
   setTiles();
   if (current) drawMap(current.result.itinerary, current.result.places);
 });
-$("#here").addEventListener("click", locate);
+$("#here").addEventListener("click", () => locate());
 $("#pick").addEventListener("click", () => {
   picking = true;
   $("#locHint").textContent = t("pickHint");
@@ -706,6 +723,7 @@ $("#pick").addEventListener("click", () => {
 map.on("click", e => {
   if (!picking) return;
   picking = false; $("#map").classList.remove("picking");
+  locateRun++;  // a point picked by hand wins over a locate still running
   setStart(e.latlng.lat, e.latlng.lng, null, "fromPoint");
 });
 f.addEventListener("change", moreSum);
@@ -734,5 +752,6 @@ f.date.value = tomorrow.toLocaleDateString("sv-SE", { timeZone: "Asia/Almaty" })
 if (localStorage.code) f.code.value = localStorage.code;
 applyLang();
 loadFromHash();
+autoLocate();
 fetch("/api/config").then(r => r.json()).then(c => $("#codeRow").classList.toggle("hidden", !c.access_code)).catch(() => {});
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});

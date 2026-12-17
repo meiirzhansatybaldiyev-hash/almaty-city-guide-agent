@@ -111,6 +111,9 @@ A single `getCurrentPosition` often returns the first, coarse Wi-Fi/cell fix. No
 watches the position for up to 8 s and keeps the most precise fix (stops early at ±30 m), shows
 the accuracy circle, lets the user drag the pin or tap the map ("On the map"), and refuses
 points more than 40 km from the centre (then the start is the centre, and the page says why).
+Update: the page now looks for the user on open, without a click. It does not ask again after
+a "no" (remembered in localStorage; the 📍 button still asks), skips shared-plan links and sites
+the browser already blocks, and a point picked by hand wins over a search still running.
 
 ## 2026-12-18 — Sport and universities (Daulet); rubric: two new interests
 `scripts/fetch_places.py --only sport,university` adds OSM fitness centres, sports centres,
