@@ -24,7 +24,7 @@ import queue
 import threading
 import time
 from datetime import time as dt_time
-from collections import defaultdict, deque
+from collections import Counter, defaultdict, deque
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -171,6 +171,14 @@ def _quota_or_overload(exc: Exception) -> bool:
     return isinstance(exc, GeminiError) and status in (404, 429, 500, 503) or status in (429, 529)
 
 
+def failure_summary(model: str, res) -> str:
+    """One log line on why the agent gave no plan: model, turns and how often it called each tool."""
+    calls = Counter(t["tool"] for t in res.trace)
+    errors = sum(1 for t in res.trace if t.get("is_error"))
+    tools = ", ".join(f"{name}×{n}" for name, n in calls.most_common()) or "no tool calls"
+    return f"model={model} turns={res.turns} error={res.error!r} tools: {tools}; tool errors: {errors}"
+
+
 def plan_with_backups(body: PlanBody, emit) -> dict:
     """Runs the agent; on quota/overload errors tries the next model. Returns result json."""
     names = models()
@@ -184,6 +192,7 @@ def plan_with_backups(body: PlanBody, emit) -> dict:
                 continue
             raise
         if res.itinerary is None:
+            print(f"no plan: {failure_summary(model, res)}", flush=True)  # read it in the Render log
             raise RuntimeError(res.error or "No plan")
         out = _result_json(res)
         out["model"] = model

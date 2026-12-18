@@ -197,3 +197,12 @@ def test_page_and_script_versions_match():
     meta = re.search(r'name="app-version" content="(\d+)"', html).group(1)
     assert re.search(r'const APP_VERSION = "(\d+)"', js).group(1) == meta
     assert set(re.findall(r"\?v=(\d+)", html)) == {meta}
+
+
+def test_failure_summary_counts_tools_for_the_log(monkeypatch, capsys):
+    trace = [{"tool": "search_places", "is_error": False}] * 3 + [{"tool": "check_open", "is_error": True}]
+    res = AgentResult(None, None, trace=trace, error="No plan after 16 turns.", turns=16)
+    monkeypatch.setattr(app_mod, "plan_day", lambda req, **kw: res)
+    TestClient(app_mod.app).post("/api/plan", json={"text": "x", "date": "2026-12-19"})
+    line = capsys.readouterr().out
+    assert "turns=16" in line and "search_places×3, check_open×1" in line and "tool errors: 1" in line
