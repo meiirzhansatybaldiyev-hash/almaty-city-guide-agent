@@ -3,7 +3,7 @@
 
 // An old page from a cache with this newer script: load the current page once instead of breaking.
 // APP_VERSION must equal <meta name="app-version"> in index.html (and the ?v= of the links there).
-const APP_VERSION = "15";
+const APP_VERSION = "16";
 if (document.querySelector('meta[name="app-version"]')?.content !== APP_VERSION) {
   if (!sessionStorage.freshTry) {
     sessionStorage.freshTry = "1";
@@ -40,7 +40,7 @@ const T = {
     criticTitle: "Агент-критик", revised: "план исправлен по замечаниям", approved: "одобрено",
     keptFirst: "исправление не прошло проверки, оставлен исходный план", criticFailed: "Критик не успел ответить (лимит или время ожидания модели). Показан план гида, он прошёл все проверки.", major: "важно", minor: "мелочь",
     shared: "Это план по ссылке. Можно составить свой.",
-    demoBtn: "Показать готовый пример", retry: "Повторить", retrying: "Сервер не ответил, пробую ещё раз…", netError: "Связь с сервером прервалась: сервер перезапускался или пропал интернет. Попробуйте ещё раз.", demoNote: "Пример: план составлен агентом заранее, на {date}. Сейчас живой агент недоступен — попробуйте позже.",
+    demoBtn: "Показать готовый пример", retry: "Повторить", retrying: "Сервер не ответил, пробую ещё раз…", waking: "Сервер просыпается (бесплатный хостинг засыпает без посетителей), это до минуты…", netError: "Связь с сервером прервалась: сервер перезапускался или пропал интернет. Попробуйте ещё раз.", demoNote: "Пример: план составлен агентом заранее, на {date}. Сейчас живой агент недоступен — попробуйте позже.",
     shiftDay: "Сдвинуть день", earlier: "◀ на час раньше", later: "на час позже ▶", shifted: "День сдвинут, часы работы перепроверены",
     calendar: "В календарь",
     steps: {
@@ -75,7 +75,7 @@ const T = {
     criticTitle: "Сыншы-агент", revised: "жоспар ескертулер бойынша түзетілді", approved: "мақұлданды",
     keptFirst: "түзету тексеруден өтпеді, бастапқы жоспар қалды", criticFailed: "Сыншы жауап бере алмады (модель лимиті немесе күту уақыты). Гидтің жоспары көрсетілген, ол барлық тексеруден өтті.", major: "маңызды", minor: "ұсақ",
     shared: "Бұл сілтеме бойынша жоспар. Өз жоспарыңызды құра аласыз.",
-    demoBtn: "Дайын мысалды көрсету", retry: "Қайталау", retrying: "Сервер жауап бермеді, қайта көріп жатырмын…", netError: "Сервермен байланыс үзілді: сервер қайта іске қосылды немесе интернет жоқ. Қайта көріңіз.", demoNote: "Мысал: жоспарды агент алдын ала, {date} күнге құрған. Қазір агент қолжетімсіз — кейінірек көріңіз.",
+    demoBtn: "Дайын мысалды көрсету", retry: "Қайталау", retrying: "Сервер жауап бермеді, қайта көріп жатырмын…", waking: "Сервер оянып жатыр (тегін хостинг келушісіз ұйықтайды), бір минутқа дейін…", netError: "Сервермен байланыс үзілді: сервер қайта іске қосылды немесе интернет жоқ. Қайта көріңіз.", demoNote: "Мысал: жоспарды агент алдын ала, {date} күнге құрған. Қазір агент қолжетімсіз — кейінірек көріңіз.",
     shiftDay: "Күнді жылжыту", earlier: "◀ бір сағат ерте", later: "бір сағат кеш ▶", shifted: "Күн жылжытылды, жұмыс уақыты қайта тексерілді",
     calendar: "Күнтізбеге",
     steps: {
@@ -110,7 +110,7 @@ const T = {
     criticTitle: "Critic agent", revised: "plan revised after the review", approved: "approved",
     keptFirst: "the revision failed the checks, the first plan was kept", criticFailed: "The critic could not answer (model limit or timeout). Showing the guide's plan, which passed all checks.", major: "major", minor: "minor",
     shared: "This plan came from a link. You can make your own.",
-    demoBtn: "Show a ready example", retry: "Try again", retrying: "The server did not answer, trying again…", netError: "The connection to the server was lost: the server was restarting or the internet dropped. Please try again.", demoNote: "Example: the agent made this plan in advance, for {date}. The live agent is not available right now — try later.",
+    demoBtn: "Show a ready example", retry: "Try again", retrying: "The server did not answer, trying again…", waking: "The server is waking up (free hosting sleeps without visitors), up to a minute…", netError: "The connection to the server was lost: the server was restarting or the internet dropped. Please try again.", demoNote: "Example: the agent made this plan in advance, for {date}. The live agent is not available right now — try later.",
     shiftDay: "Shift the day", earlier: "◀ an hour earlier", later: "an hour later ▶", shifted: "Day shifted, opening hours re-checked",
     calendar: "Add to calendar",
     steps: {
@@ -528,6 +528,24 @@ function addStep(e) {
   ol.appendChild(li);
 }
 
+// The free Render instance sleeps after 15 idle minutes; while it wakes, Render answers 502-504
+// with its own HTML page instead of our JSON. Nothing reached the app (no model call), so wait and
+// ask again, for up to WAKE_MS.
+const WAKE_MS = 90000;
+async function fetchAwake(url, opts) {
+  const until = Date.now() + WAKE_MS, before = $("#status").textContent;
+  for (let waited = false; ; waited = true) {
+    const r = await fetch(url, opts);
+    const ours = (r.headers.get("content-type") || "").includes("json");  // our API and NDJSON stream
+    if (![502, 503, 504].includes(r.status) || ours || Date.now() > until) {
+      if (waited) $("#status").textContent = before;
+      return r;
+    }
+    $("#status").textContent = t("waking");
+    await new Promise(res => setTimeout(res, 5000));
+  }
+}
+
 async function run(body, retried = false) {
   const btn = $("#go"), status = $("#status");
   btn.disabled = true; status.textContent = t("thinking");
@@ -539,7 +557,7 @@ async function run(body, retried = false) {
   if (f.code.value) { headers["X-Access-Code"] = f.code.value; localStorage.code = f.code.value; }
   let started = false;
   try {
-    const r = await fetch("/api/plan/stream", { method: "POST", headers, body: JSON.stringify(body) });
+    const r = await fetchAwake("/api/plan/stream", { method: "POST", headers, body: JSON.stringify(body) });
     if (!r.ok) {
       const d = await r.json().catch(() => ({}));
       throw new Error(d.detail || `${r.status} ${r.statusText}`);
@@ -603,7 +621,7 @@ async function showDemo(req) {
 // ---------- shift the whole day (server re-checks hours, no LLM call) ----------
 async function shiftDay(delta) {
   if (!current?.request) return;
-  const r = await fetch("/api/shift", { method: "POST", headers: { "Content-Type": "application/json" },
+  const r = await fetchAwake("/api/shift", { method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ request: current.request, itinerary: current.result.itinerary, minutes: delta }) });
   const d = await r.json();
   if (!r.ok) { $("#status").textContent = `${t("error")}: ${d.detail}`; return; }
@@ -616,7 +634,7 @@ async function swapStop(i) {
   if (!current?.request) return;
   const it = current.result.itinerary, old = it.stops[i].place_id;
   const skip = swapSkip[i] = [...(swapSkip[i] || []), ...(old ? [old] : [])];
-  const r = await fetch("/api/swap", { method: "POST", headers: { "Content-Type": "application/json" },
+  const r = await fetchAwake("/api/swap", { method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ request: current.request, itinerary: it, stop_index: i + 1, skip }) });
   const d = await r.json();
   if (!r.ok) { $("#status").textContent = r.status === 404 ? t("noSwap") : `${t("error")}: ${d.detail}`; return; }
