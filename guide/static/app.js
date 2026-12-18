@@ -40,7 +40,7 @@ const T = {
     criticTitle: "Агент-критик", revised: "план исправлен по замечаниям", approved: "одобрено",
     keptFirst: "исправление не прошло проверки, оставлен исходный план", criticFailed: "Критик не успел ответить (лимит или время ожидания модели). Показан план гида, он прошёл все проверки.", major: "важно", minor: "мелочь",
     shared: "Это план по ссылке. Можно составить свой.",
-    demoBtn: "Показать готовый пример", retry: "Повторить", netError: "Связь с сервером прервалась: сервер перезапускался или пропал интернет. Попробуйте ещё раз.", demoNote: "Пример: план составлен агентом заранее, на {date}. Сейчас живой агент недоступен — попробуйте позже.",
+    demoBtn: "Показать готовый пример", retry: "Повторить", retrying: "Сервер не ответил, пробую ещё раз…", netError: "Связь с сервером прервалась: сервер перезапускался или пропал интернет. Попробуйте ещё раз.", demoNote: "Пример: план составлен агентом заранее, на {date}. Сейчас живой агент недоступен — попробуйте позже.",
     shiftDay: "Сдвинуть день", earlier: "◀ на час раньше", later: "на час позже ▶", shifted: "День сдвинут, часы работы перепроверены",
     calendar: "В календарь",
     steps: {
@@ -75,7 +75,7 @@ const T = {
     criticTitle: "Сыншы-агент", revised: "жоспар ескертулер бойынша түзетілді", approved: "мақұлданды",
     keptFirst: "түзету тексеруден өтпеді, бастапқы жоспар қалды", criticFailed: "Сыншы жауап бере алмады (модель лимиті немесе күту уақыты). Гидтің жоспары көрсетілген, ол барлық тексеруден өтті.", major: "маңызды", minor: "ұсақ",
     shared: "Бұл сілтеме бойынша жоспар. Өз жоспарыңызды құра аласыз.",
-    demoBtn: "Дайын мысалды көрсету", retry: "Қайталау", netError: "Сервермен байланыс үзілді: сервер қайта іске қосылды немесе интернет жоқ. Қайта көріңіз.", demoNote: "Мысал: жоспарды агент алдын ала, {date} күнге құрған. Қазір агент қолжетімсіз — кейінірек көріңіз.",
+    demoBtn: "Дайын мысалды көрсету", retry: "Қайталау", retrying: "Сервер жауап бермеді, қайта көріп жатырмын…", netError: "Сервермен байланыс үзілді: сервер қайта іске қосылды немесе интернет жоқ. Қайта көріңіз.", demoNote: "Мысал: жоспарды агент алдын ала, {date} күнге құрған. Қазір агент қолжетімсіз — кейінірек көріңіз.",
     shiftDay: "Күнді жылжыту", earlier: "◀ бір сағат ерте", later: "бір сағат кеш ▶", shifted: "Күн жылжытылды, жұмыс уақыты қайта тексерілді",
     calendar: "Күнтізбеге",
     steps: {
@@ -110,7 +110,7 @@ const T = {
     criticTitle: "Critic agent", revised: "plan revised after the review", approved: "approved",
     keptFirst: "the revision failed the checks, the first plan was kept", criticFailed: "The critic could not answer (model limit or timeout). Showing the guide's plan, which passed all checks.", major: "major", minor: "minor",
     shared: "This plan came from a link. You can make your own.",
-    demoBtn: "Show a ready example", retry: "Try again", netError: "The connection to the server was lost: the server was restarting or the internet dropped. Please try again.", demoNote: "Example: the agent made this plan in advance, for {date}. The live agent is not available right now — try later.",
+    demoBtn: "Show a ready example", retry: "Try again", retrying: "The server did not answer, trying again…", netError: "The connection to the server was lost: the server was restarting or the internet dropped. Please try again.", demoNote: "Example: the agent made this plan in advance, for {date}. The live agent is not available right now — try later.",
     shiftDay: "Shift the day", earlier: "◀ an hour earlier", later: "an hour later ▶", shifted: "Day shifted, opening hours re-checked",
     calendar: "Add to calendar",
     steps: {
@@ -529,7 +529,7 @@ function addStep(e) {
   ol.appendChild(li);
 }
 
-async function run(body) {
+async function run(body, retried = false) {
   const btn = $("#go"), status = $("#status");
   btn.disabled = true; status.textContent = t("thinking");
   $("#progress").classList.remove("hidden");
@@ -538,6 +538,7 @@ async function run(body) {
   if (innerWidth <= 900) $("#progress").scrollIntoView({ behavior: "smooth" });
   const headers = { "Content-Type": "application/json" };
   if (f.code.value) { headers["X-Access-Code"] = f.code.value; localStorage.code = f.code.value; }
+  let started = false;
   try {
     const r = await fetch("/api/plan/stream", { method: "POST", headers, body: JSON.stringify(body) });
     if (!r.ok) {
@@ -546,6 +547,7 @@ async function run(body) {
     }
     const reader = r.body.getReader(), dec = new TextDecoder();
     let buf = "", result = null;
+    started = true;  // the server answered: from here a retry would start the model again
     for (;;) {
       const { value, done } = await reader.read();
       if (done) break;
@@ -570,6 +572,14 @@ async function run(body) {
   } catch (err) {
     // fetch and stream reads fail with a TypeError ("Failed to fetch", "Load failed", "network error")
     const net = err instanceof TypeError;
+    if (net && !started && !retried) {
+      // the server was waking up or restarting before it got the request: no model call was made,
+      // so one automatic retry costs nothing
+      status.textContent = t("retrying");
+      btn.disabled = false;
+      await new Promise(r => setTimeout(r, 3000));
+      return run(body, true);
+    }
     status.innerHTML = `${esc(t("error"))}: ${esc(net ? t("netError") : err.message)}
       ${net ? `<button type="button" class="btn ghost demo-btn" id="retryBtn">↻ ${esc(t("retry"))}</button>` : ""}
       <button type="button" class="btn ghost demo-btn" id="demoBtn">✨ ${esc(t("demoBtn"))}</button>`;
