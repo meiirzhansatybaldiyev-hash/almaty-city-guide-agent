@@ -96,6 +96,17 @@ revision round) against ≈ $0.17 average for the planner alone — the critic i
 The first full critic eval stopped at case 1: the API balance ran out. `run_eval.py` now
 saves after every case and stops cleanly on API errors, so a rerun with `--add-to` continues.
 
+## 2026-12-18 — The free server falls asleep: wait for it, wake it early (Daulet)
+
+Another error report with nothing in the app log: the page had been open for more than 15 minutes,
+the free Render instance went to sleep, and the next request got Render's own 503 "waking up" page
+instead of our JSON. Now plan, swap and shift requests that get a 502-504 page that is not ours
+show "the server is waking up" and ask again every 5 s for up to 90 s. Nothing reached the app,
+so this spends no Gemini quota; our own JSON errors are never retried this way. The page also
+wakes the server with one cheap request when the user returns to the tab or clicks into the form
+after 10 idle minutes. A paid instance that never sleeps would remove the cause; for the defense
+we open the site a minute before the demo.
+
 ## 2026-12-18 — "Failed to fetch": say what happened, retry when it is free (Daulet)
 
 A user saw "Error: Failed to fetch". The Render log showed why: a plan was still running when a
