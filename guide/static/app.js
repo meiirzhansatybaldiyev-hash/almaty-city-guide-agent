@@ -801,5 +801,19 @@ if (localStorage.code) f.code.value = localStorage.code;
 applyLang();
 loadFromHash();
 autoLocate();
+
+// Coming back to a tab left open: the free server may be asleep, so wake it now (a cheap request),
+// not when the user presses "Plan my day".
+let lastWake = Date.now();
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState !== "visible" || Date.now() - lastWake < 10 * 60000) return;
+  lastWake = Date.now();
+  fetch("/api/config", { cache: "no-store" }).catch(() => {});
+});
+f.addEventListener("focusin", () => {  // starting to fill the form after a long pause
+  if (Date.now() - lastWake < 10 * 60000) return;
+  lastWake = Date.now();
+  fetch("/api/config", { cache: "no-store" }).catch(() => {});
+});
 fetch("/api/config").then(r => r.json()).then(c => $("#codeRow").classList.toggle("hidden", !c.access_code)).catch(() => {});
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
