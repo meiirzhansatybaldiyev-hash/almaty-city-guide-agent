@@ -96,6 +96,16 @@ revision round) against ≈ $0.17 average for the planner alone — the critic i
 The first full critic eval stopped at case 1: the API balance ran out. `run_eval.py` now
 saves after every case and stops cleanly on API errors, so a rerun with `--add-to` continues.
 
+## 2026-12-18 — "Failed to fetch": say what happened, retry when it is free (Daulet)
+
+A user saw "Error: Failed to fetch". The Render log showed why: a plan was still running when a
+new deploy restarted the server, which cut the connection. The same happens when the free instance
+wakes up or the internet drops. Now a network error says so in plain words with a "Try again"
+button, and if the server sent nothing yet (so no model call was made) the page retries once by
+itself after 3 s. A drop in the middle of a run is not retried automatically, because that would
+spend the daily Gemini quota again. Lesson for us: deploy only when nobody is waiting for a plan
+(check the Render log for a recent `POST /api/plan/stream`).
+
 ## 2026-12-18 — "No plan after 16 turns" again: the last turns may only submit (Aruzhan, Meyirzhan)
 
 On the live site a plan without the critic failed with "No plan after 16 turns": Gemini kept
