@@ -3,7 +3,7 @@
 
 // An old page from a cache with this newer script: load the current page once instead of breaking.
 // APP_VERSION must equal <meta name="app-version"> in index.html (and the ?v= of the links there).
-const APP_VERSION = "17";
+const APP_VERSION = "18";
 if (document.querySelector('meta[name="app-version"]')?.content !== APP_VERSION) {
   if (!sessionStorage.freshTry) {
     sessionStorage.freshTry = "1";
@@ -23,7 +23,7 @@ const T = {
     interests: "Интересы", transport: "Транспорт", here: "Я сейчас здесь",
     fromCentre: "Старт из центра (Панфиловский парк)", fromHere: "Старт от вас",
     locFail: "Не удалось определить место, старт из центра", geoBlocked: "Доступ к местоположению запрещён для сайта. Разрешите его в настройках браузера (значок слева от адреса) и нажмите 📍",
-    pick: "На карте", pickHint: "Нажмите на карту, где начинается день", accuracy: "точность ±{m} м", dragHint: "метку можно перетащить", sumHere: "📍 от вас", sumCentre: "📍 из центра", sumOff: "📍 из центра (геолокация запрещена)",
+    pick: "На карте", pickHint: "Нажмите на карту, где начинается день", accuracy: "точность ±{m} м", dragHint: "метку можно перетащить", sumHere: "📍 от вас", sumPoint: "📍 с выбранной точки", sumCentre: "📍 из центра", sumOff: "📍 из центра (геолокация запрещена)",
     farAway: "Вы далеко от Алматы ({km} км), старт из центра", locating: "Уточняю место…", fromPoint: "Старт с выбранной точки",
     critic: "Второе мнение: агент-критик проверит план, гид его доработает (дольше и ≈ в 2 раза дороже)",
     code: "Код доступа", go: "Составить план", saved: "Сохранённые планы", clearHistory: "Очистить", clearAsk: "Удалить все сохранённые планы ({n})? Это нельзя отменить.",
@@ -58,7 +58,7 @@ const T = {
     interests: "Қызығушылықтар", transport: "Көлік", here: "Мен осындамын",
     fromCentre: "Орталықтан бастау (Панфилов саябағы)", fromHere: "Сізден бастау",
     locFail: "Орынды анықтау мүмкін болмады, орталықтан бастаймыз", geoBlocked: "Сайтқа орналасқан жерге рұқсат жоқ. Браузер баптауларында рұқсат беріп (мекенжайдың сол жағындағы белгі), 📍 басыңыз",
-    pick: "Картадан", pickHint: "Күн басталатын жерді картадан басыңыз", accuracy: "дәлдігі ±{m} м", dragHint: "белгіні жылжытуға болады", sumHere: "📍 сізден", sumCentre: "📍 орталықтан", sumOff: "📍 орталықтан (геолокацияға тыйым)",
+    pick: "Картадан", pickHint: "Күн басталатын жерді картадан басыңыз", accuracy: "дәлдігі ±{m} м", dragHint: "белгіні жылжытуға болады", sumHere: "📍 сізден", sumPoint: "📍 таңдалған нүктеден", sumCentre: "📍 орталықтан", sumOff: "📍 орталықтан (геолокацияға тыйым)",
     farAway: "Сіз Алматыдан алыссыз ({km} км), орталықтан бастаймыз", locating: "Орынды нақтылап жатырмын…", fromPoint: "Таңдалған нүктеден бастау",
     critic: "Екінші пікір: сыншы-агент жоспарды тексереді, гид оны жетілдіреді (ұзағырақ, ≈ 2 есе қымбат)",
     code: "Кіру коды", go: "Жоспар құру", saved: "Сақталған жоспарлар", clearHistory: "Тазалау", clearAsk: "Барлық сақталған жоспарларды ({n}) жою керек пе? Мұны қайтару мүмкін емес.",
@@ -93,7 +93,7 @@ const T = {
     interests: "Interests", transport: "Transport", here: "I'm here now",
     fromCentre: "Start in the centre (Panfilov Park)", fromHere: "Start from you",
     locFail: "Could not get your location, starting in the centre", geoBlocked: "Location is blocked for this site. Allow it in the browser settings (the icon left of the address) and press 📍",
-    pick: "On the map", pickHint: "Tap the map where your day starts", accuracy: "accuracy ±{m} m", dragHint: "you can drag the pin", sumHere: "📍 from you", sumCentre: "📍 from the centre", sumOff: "📍 from the centre (location blocked)",
+    pick: "On the map", pickHint: "Tap the map where your day starts", accuracy: "accuracy ±{m} m", dragHint: "you can drag the pin", sumHere: "📍 from you", sumPoint: "📍 from the chosen point", sumCentre: "📍 from the centre", sumOff: "📍 from the centre (location blocked)",
     farAway: "You are far from Almaty ({km} km), starting in the centre", locating: "Finding you…", fromPoint: "Start from the chosen point",
     critic: "Second opinion: a critic agent reviews the plan and the guide improves it (slower, ≈ 2× the cost)",
     code: "Access code", go: "Plan my day", saved: "Saved plans", clearHistory: "Clear", clearAsk: "Delete all saved plans ({n})? This cannot be undone.",
@@ -206,7 +206,8 @@ function moreSum() {
   const ints = [...document.querySelectorAll("#interests input:checked")].map(i => INTERESTS[i.value][LI[lang]]);
   const modes = [...document.querySelectorAll("#transport input:checked")].map(i => MODES[i.value][3]);
   // the start point is shown here too: the place hint itself is inside the folded "More settings"
-  const where = start ? t("sumHere") + (start.acc ? " ±" + start.acc + (lang === "en" ? " m" : " м") : "")
+  // GPS fixes say "from you"; a point picked or dragged on the map, or one from a saved plan, does not
+  const where = start ? t(start.src === "fromHere" ? "sumHere" : "sumPoint") + (start.acc ? " ±" + start.acc + (lang === "en" ? " m" : " м") : "")
     : t(geoOff ? "sumOff" : "sumCentre");
   $("#moreSum").textContent = [v ? kzt(v) : t("noBudget"), ints.join(", "), modes.join(""), where]
     .filter(Boolean).join(" · ");
@@ -222,7 +223,7 @@ function applyLang() {
   document.documentElement.lang = lang === "kk" ? "kk" : lang;
   $("#lang").value = lang;
   document.querySelectorAll("[data-i18n]").forEach(el => { el.textContent = t(el.dataset.i18n); });
-  $("#locHint").textContent = start ? t("fromHere") : t("fromCentre");
+  $("#locHint").textContent = start ? t(start.src || "fromPoint") : t("fromCentre");
   if (!f.text.value || PRESETS.some(p => Object.values(p.text).includes(f.text.value))) {
     f.text.value = (PRESETS.find(p => Object.values(p.text).includes(f.text.value)) || PRESETS[0]).text[lang];
   }
@@ -300,7 +301,7 @@ function setStart(lat, lon, acc, label) {
     $("#locHint").textContent = t("farAway").replace("{km}", km);
     return;
   }
-  start = { lat: +lat.toFixed(5), lon: +lon.toFixed(5), acc: acc ? Math.round(acc) : null };
+  start = { lat: +lat.toFixed(5), lon: +lon.toFixed(5), acc: acc ? Math.round(acc) : null, src: label };
   geoOff = false;
   $("#locHint").textContent = t(label) + (start.acc ? " · " + t("accuracy").replace("{m}", start.acc) : "") + " · " + t("dragHint");
   drawStart();
