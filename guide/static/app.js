@@ -3,7 +3,7 @@
 
 // An old page from a cache with this newer script: load the current page once instead of breaking.
 // APP_VERSION must equal <meta name="app-version"> in index.html (and the ?v= of the links there).
-const APP_VERSION = "16";
+const APP_VERSION = "17";
 if (document.querySelector('meta[name="app-version"]')?.content !== APP_VERSION) {
   if (!sessionStorage.freshTry) {
     sessionStorage.freshTry = "1";
@@ -531,11 +531,22 @@ function addStep(e) {
 // The free Render instance sleeps after 15 idle minutes; while it wakes, Render answers 502-504
 // with its own HTML page instead of our JSON. Nothing reached the app (no model call), so wait and
 // ask again, for up to WAKE_MS.
-const WAKE_MS = 90000;
+// A deploy swaps the server too: for a few seconds the request fails before it reaches anyone
+// (a TypeError from fetch). That is also free to repeat, for up to RESTART_MS.
+const WAKE_MS = 90000, RESTART_MS = 30000;
 async function fetchAwake(url, opts) {
-  const until = Date.now() + WAKE_MS, before = $("#status").textContent;
+  const now = Date.now(), until = now + WAKE_MS, restartUntil = now + RESTART_MS;
+  const before = $("#status").textContent;
   for (let waited = false; ; waited = true) {
-    const r = await fetch(url, opts);
+    let r;
+    try {
+      r = await fetch(url, opts);
+    } catch (err) {
+      if (!(err instanceof TypeError) || Date.now() > restartUntil) throw err;
+      $("#status").textContent = t("retrying");
+      await new Promise(res => setTimeout(res, 3000));
+      continue;
+    }
     const ours = (r.headers.get("content-type") || "").includes("json");  // our API and NDJSON stream
     if (![502, 503, 504].includes(r.status) || ours || Date.now() > until) {
       if (waited) $("#status").textContent = before;
@@ -546,7 +557,7 @@ async function fetchAwake(url, opts) {
   }
 }
 
-async function run(body, retried = false) {
+async function run(body) {
   const btn = $("#go"), status = $("#status");
   btn.disabled = true; status.textContent = t("thinking");
   $("#progress").classList.remove("hidden");
@@ -555,7 +566,6 @@ async function run(body, retried = false) {
   if (innerWidth <= 900) $("#progress").scrollIntoView({ behavior: "smooth" });
   const headers = { "Content-Type": "application/json" };
   if (f.code.value) { headers["X-Access-Code"] = f.code.value; localStorage.code = f.code.value; }
-  let started = false;
   try {
     const r = await fetchAwake("/api/plan/stream", { method: "POST", headers, body: JSON.stringify(body) });
     if (!r.ok) {
@@ -564,7 +574,6 @@ async function run(body, retried = false) {
     }
     const reader = r.body.getReader(), dec = new TextDecoder();
     let buf = "", result = null;
-    started = true;  // the server answered: from here a retry would start the model again
     for (;;) {
       const { value, done } = await reader.read();
       if (done) break;
@@ -589,14 +598,7 @@ async function run(body, retried = false) {
   } catch (err) {
     // fetch and stream reads fail with a TypeError ("Failed to fetch", "Load failed", "network error")
     const net = err instanceof TypeError;
-    if (net && !started && !retried) {
-      // the server was waking up or restarting before it got the request: no model call was made,
-      // so one automatic retry costs nothing
-      status.textContent = t("retrying");
-      btn.disabled = false;
-      await new Promise(r => setTimeout(r, 3000));
-      return run(body, true);
-    }
+    // a failed request before the server answered was already retried for 30 s in fetchAwake
     status.innerHTML = `${esc(t("error"))}: ${esc(net ? t("netError") : err.message)}
       ${net ? `<button type="button" class="btn ghost demo-btn" id="retryBtn">↻ ${esc(t("retry"))}</button>` : ""}
       <button type="button" class="btn ghost demo-btn" id="demoBtn">✨ ${esc(t("demoBtn"))}</button>`;

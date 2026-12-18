@@ -116,6 +116,9 @@ button, and if the server sent nothing yet (so no model call was made) the page 
 itself after 3 s. A drop in the middle of a run is not retried automatically, because that would
 spend the daily Gemini quota again. Lesson for us: deploy only when nobody is waiting for a plan
 (check the Render log for a recent `POST /api/plan/stream`).
+Update: it happened again during the next deploy: the request came in the ~30 s while Render
+swapped the old server for the new one, and the single retry after 3 s was too early. Now a
+request that fails before reaching the server is repeated every 3 s for up to 30 s.
 
 ## 2026-12-18 — "No plan after 16 turns" again: the last turns may only submit (Aruzhan, Meyirzhan)
 
