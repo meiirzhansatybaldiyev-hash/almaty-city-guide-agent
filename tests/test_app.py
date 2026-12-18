@@ -188,7 +188,8 @@ def test_index_and_sw_are_not_cached():
 
 
 def test_page_and_script_versions_match():
-    """A cached old page with a newer app.js reloads itself; that only works if the numbers agree."""
+    """A cached old page with a newer app.js reloads itself; that only works if the numbers agree.
+    One number for index.html, app.js, the ?v= links and the service worker cache."""
     import re
     from pathlib import Path
     static = Path(app_mod.__file__).parent / "static"
@@ -197,6 +198,10 @@ def test_page_and_script_versions_match():
     meta = re.search(r'name="app-version" content="(\d+)"', html).group(1)
     assert re.search(r'const APP_VERSION = "(\d+)"', js).group(1) == meta
     assert set(re.findall(r"\?v=(\d+)", html)) == {meta}
+    # the service worker keeps old files under its cache name: a new version must get a new name,
+    # or installed apps (PWA) keep serving the previous page
+    sw = (static / "sw.js").read_text(encoding="utf-8")
+    assert re.search(r'const VERSION = "guide-v(\d+)"', sw).group(1) == meta
 
 
 def test_failure_summary_counts_tools_for_the_log(monkeypatch, capsys):
