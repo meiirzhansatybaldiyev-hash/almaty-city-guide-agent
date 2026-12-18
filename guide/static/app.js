@@ -22,8 +22,8 @@ const T = {
     presets: "Быстрый старт", what: "Что хотите?", date: "Дата", from: "С", to: "До", budget: "Бюджет",
     interests: "Интересы", transport: "Транспорт", here: "Я сейчас здесь",
     fromCentre: "Старт из центра (Панфиловский парк)", fromHere: "Старт от вас",
-    locFail: "Не удалось определить место, старт из центра",
-    pick: "На карте", pickHint: "Нажмите на карту, где начинается день", accuracy: "точность ±{m} м", dragHint: "метку можно перетащить", sumHere: "📍 от вас", sumCentre: "📍 из центра",
+    locFail: "Не удалось определить место, старт из центра", geoBlocked: "Доступ к местоположению запрещён для сайта. Разрешите его в настройках браузера (значок слева от адреса) и нажмите 📍",
+    pick: "На карте", pickHint: "Нажмите на карту, где начинается день", accuracy: "точность ±{m} м", dragHint: "метку можно перетащить", sumHere: "📍 от вас", sumCentre: "📍 из центра", sumOff: "📍 из центра (геолокация запрещена)",
     farAway: "Вы далеко от Алматы ({km} км), старт из центра", locating: "Уточняю место…", fromPoint: "Старт с выбранной точки",
     critic: "Второе мнение: агент-критик проверит план, гид его доработает (дольше и ≈ в 2 раза дороже)",
     code: "Код доступа", go: "Составить план", saved: "Сохранённые планы", clearHistory: "Очистить", clearAsk: "Удалить все сохранённые планы ({n})? Это нельзя отменить.",
@@ -57,8 +57,8 @@ const T = {
     presets: "Жылдам бастау", what: "Не қалайсыз?", date: "Күні", from: "Басы", to: "Соңы", budget: "Бюджет",
     interests: "Қызығушылықтар", transport: "Көлік", here: "Мен осындамын",
     fromCentre: "Орталықтан бастау (Панфилов саябағы)", fromHere: "Сізден бастау",
-    locFail: "Орынды анықтау мүмкін болмады, орталықтан бастаймыз",
-    pick: "Картадан", pickHint: "Күн басталатын жерді картадан басыңыз", accuracy: "дәлдігі ±{m} м", dragHint: "белгіні жылжытуға болады", sumHere: "📍 сізден", sumCentre: "📍 орталықтан",
+    locFail: "Орынды анықтау мүмкін болмады, орталықтан бастаймыз", geoBlocked: "Сайтқа орналасқан жерге рұқсат жоқ. Браузер баптауларында рұқсат беріп (мекенжайдың сол жағындағы белгі), 📍 басыңыз",
+    pick: "Картадан", pickHint: "Күн басталатын жерді картадан басыңыз", accuracy: "дәлдігі ±{m} м", dragHint: "белгіні жылжытуға болады", sumHere: "📍 сізден", sumCentre: "📍 орталықтан", sumOff: "📍 орталықтан (геолокацияға тыйым)",
     farAway: "Сіз Алматыдан алыссыз ({km} км), орталықтан бастаймыз", locating: "Орынды нақтылап жатырмын…", fromPoint: "Таңдалған нүктеден бастау",
     critic: "Екінші пікір: сыншы-агент жоспарды тексереді, гид оны жетілдіреді (ұзағырақ, ≈ 2 есе қымбат)",
     code: "Кіру коды", go: "Жоспар құру", saved: "Сақталған жоспарлар", clearHistory: "Тазалау", clearAsk: "Барлық сақталған жоспарларды ({n}) жою керек пе? Мұны қайтару мүмкін емес.",
@@ -92,8 +92,8 @@ const T = {
     presets: "Quick start", what: "What would you like?", date: "Date", from: "From", to: "To", budget: "Budget",
     interests: "Interests", transport: "Transport", here: "I'm here now",
     fromCentre: "Start in the centre (Panfilov Park)", fromHere: "Start from you",
-    locFail: "Could not get your location, starting in the centre",
-    pick: "On the map", pickHint: "Tap the map where your day starts", accuracy: "accuracy ±{m} m", dragHint: "you can drag the pin", sumHere: "📍 from you", sumCentre: "📍 from the centre",
+    locFail: "Could not get your location, starting in the centre", geoBlocked: "Location is blocked for this site. Allow it in the browser settings (the icon left of the address) and press 📍",
+    pick: "On the map", pickHint: "Tap the map where your day starts", accuracy: "accuracy ±{m} m", dragHint: "you can drag the pin", sumHere: "📍 from you", sumCentre: "📍 from the centre", sumOff: "📍 from the centre (location blocked)",
     farAway: "You are far from Almaty ({km} km), starting in the centre", locating: "Finding you…", fromPoint: "Start from the chosen point",
     critic: "Second opinion: a critic agent reviews the plan and the guide improves it (slower, ≈ 2× the cost)",
     code: "Access code", go: "Plan my day", saved: "Saved plans", clearHistory: "Clear", clearAsk: "Delete all saved plans ({n})? This cannot be undone.",
@@ -160,6 +160,7 @@ const LI = { ru: 0, kk: 1, en: 2 };
 
 // ---------- state ----------
 let lang = localStorage.lang || "ru";
+let geoOff = false;           // the browser or the user blocked geolocation for this site
 let start = null;            // {lat, lon, acc?} from geolocation or picked on the map
 let picking = false;         // next map click sets the start
 let lastRequest = null;      // TripRequest sent last time
@@ -197,7 +198,8 @@ function moreSum() {
   const ints = [...document.querySelectorAll("#interests input:checked")].map(i => INTERESTS[i.value][LI[lang]]);
   const modes = [...document.querySelectorAll("#transport input:checked")].map(i => MODES[i.value][3]);
   // the start point is shown here too: the place hint itself is inside the folded "More settings"
-  const where = start ? t("sumHere") + (start.acc ? " ±" + start.acc + (lang === "en" ? " m" : " м") : "") : t("sumCentre");
+  const where = start ? t("sumHere") + (start.acc ? " ±" + start.acc + (lang === "en" ? " m" : " м") : "")
+    : t(geoOff ? "sumOff" : "sumCentre");
   $("#moreSum").textContent = [v ? kzt(v) : t("noBudget"), ints.join(", "), modes.join(""), where]
     .filter(Boolean).join(" · ");
 }
@@ -291,6 +293,7 @@ function setStart(lat, lon, acc, label) {
     return;
   }
   start = { lat: +lat.toFixed(5), lon: +lon.toFixed(5), acc: acc ? Math.round(acc) : null };
+  geoOff = false;
   $("#locHint").textContent = t(label) + (start.acc ? " · " + t("accuracy").replace("{m}", start.acc) : "") + " · " + t("dragHint");
   drawStart();
   if (!current) map.setView([start.lat, start.lon], start.acc && start.acc > 500 ? 13 : 15);
@@ -308,10 +311,10 @@ function locate(auto = false) {
   const finish = err => {
     if (done) return;
     done = true; navigator.geolocation.clearWatch(id); clearTimeout(timer);
-    if (err?.code === 1) localStorage.geoDenied = "1";  // PERMISSION_DENIED
+    if (err?.code === 1) { localStorage.geoDenied = "1"; geoOff = true; }  // PERMISSION_DENIED
     if (run !== locateRun) return;
     if (best) setStart(best.latitude, best.longitude, best.accuracy, "fromHere");
-    else if (!start) { drawStart(); $("#locHint").textContent = t(auto ? "fromCentre" : "locFail"); }
+    else if (!start) { drawStart(); $("#locHint").textContent = t(err?.code === 1 ? "geoBlocked" : "locFail"); }
   };
   const timer = setTimeout(finish, WAIT_MS);
   id = navigator.geolocation.watchPosition(pos => {
@@ -324,10 +327,12 @@ function locate(auto = false) {
 // On page open: find the user without a click, unless they said no before, the page is a shared
 // plan, or the browser already blocks geolocation for this site.
 async function autoLocate() {
-  if (!navigator.geolocation || !isSecureContext || localStorage.geoDenied || location.hash.length > 1) return;
+  if (!navigator.geolocation || !isSecureContext || location.hash.length > 1) return;
+  const blocked = () => { geoOff = true; $("#locHint").textContent = t("geoBlocked"); moreSum(); };  // say why, not just "centre"
+  if (localStorage.geoDenied) return blocked();
   try {
     const p = await navigator.permissions?.query({ name: "geolocation" });
-    if (p?.state === "denied") return;
+    if (p?.state === "denied") return blocked();
   } catch { /* old Safari: no permissions API, just try */ }
   locate(true);
 }
