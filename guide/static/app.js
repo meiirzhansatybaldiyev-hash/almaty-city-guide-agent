@@ -3,7 +3,7 @@
 
 // An old page from a cache with this newer script: load the current page once instead of breaking.
 // APP_VERSION must equal <meta name="app-version"> in index.html (and the ?v= of the links there).
-const APP_VERSION = "12";
+const APP_VERSION = "13";
 if (document.querySelector('meta[name="app-version"]')?.content !== APP_VERSION) {
   if (!sessionStorage.freshTry) {
     sessionStorage.freshTry = "1";
@@ -23,7 +23,7 @@ const T = {
     interests: "Интересы", transport: "Транспорт", here: "Я сейчас здесь",
     fromCentre: "Старт из центра (Панфиловский парк)", fromHere: "Старт от вас",
     locFail: "Не удалось определить место, старт из центра",
-    pick: "На карте", pickHint: "Нажмите на карту, где начинается день", accuracy: "точность ±{m} м", dragHint: "метку можно перетащить",
+    pick: "На карте", pickHint: "Нажмите на карту, где начинается день", accuracy: "точность ±{m} м", dragHint: "метку можно перетащить", sumHere: "📍 от вас", sumCentre: "📍 из центра",
     farAway: "Вы далеко от Алматы ({km} км), старт из центра", locating: "Уточняю место…", fromPoint: "Старт с выбранной точки",
     critic: "Второе мнение: агент-критик проверит план, гид его доработает (дольше и ≈ в 2 раза дороже)",
     code: "Код доступа", go: "Составить план", saved: "Сохранённые планы", clearHistory: "Очистить", clearAsk: "Удалить все сохранённые планы ({n})? Это нельзя отменить.",
@@ -58,7 +58,7 @@ const T = {
     interests: "Қызығушылықтар", transport: "Көлік", here: "Мен осындамын",
     fromCentre: "Орталықтан бастау (Панфилов саябағы)", fromHere: "Сізден бастау",
     locFail: "Орынды анықтау мүмкін болмады, орталықтан бастаймыз",
-    pick: "Картадан", pickHint: "Күн басталатын жерді картадан басыңыз", accuracy: "дәлдігі ±{m} м", dragHint: "белгіні жылжытуға болады",
+    pick: "Картадан", pickHint: "Күн басталатын жерді картадан басыңыз", accuracy: "дәлдігі ±{m} м", dragHint: "белгіні жылжытуға болады", sumHere: "📍 сізден", sumCentre: "📍 орталықтан",
     farAway: "Сіз Алматыдан алыссыз ({km} км), орталықтан бастаймыз", locating: "Орынды нақтылап жатырмын…", fromPoint: "Таңдалған нүктеден бастау",
     critic: "Екінші пікір: сыншы-агент жоспарды тексереді, гид оны жетілдіреді (ұзағырақ, ≈ 2 есе қымбат)",
     code: "Кіру коды", go: "Жоспар құру", saved: "Сақталған жоспарлар", clearHistory: "Тазалау", clearAsk: "Барлық сақталған жоспарларды ({n}) жою керек пе? Мұны қайтару мүмкін емес.",
@@ -93,7 +93,7 @@ const T = {
     interests: "Interests", transport: "Transport", here: "I'm here now",
     fromCentre: "Start in the centre (Panfilov Park)", fromHere: "Start from you",
     locFail: "Could not get your location, starting in the centre",
-    pick: "On the map", pickHint: "Tap the map where your day starts", accuracy: "accuracy ±{m} m", dragHint: "you can drag the pin",
+    pick: "On the map", pickHint: "Tap the map where your day starts", accuracy: "accuracy ±{m} m", dragHint: "you can drag the pin", sumHere: "📍 from you", sumCentre: "📍 from the centre",
     farAway: "You are far from Almaty ({km} km), starting in the centre", locating: "Finding you…", fromPoint: "Start from the chosen point",
     critic: "Second opinion: a critic agent reviews the plan and the guide improves it (slower, ≈ 2× the cost)",
     code: "Access code", go: "Plan my day", saved: "Saved plans", clearHistory: "Clear", clearAsk: "Delete all saved plans ({n})? This cannot be undone.",
@@ -196,7 +196,10 @@ function moreSum() {
   const v = Number(f.budget_kzt.value);
   const ints = [...document.querySelectorAll("#interests input:checked")].map(i => INTERESTS[i.value][LI[lang]]);
   const modes = [...document.querySelectorAll("#transport input:checked")].map(i => MODES[i.value][3]);
-  $("#moreSum").textContent = [v ? kzt(v) : t("noBudget"), ints.join(", "), modes.join("")].filter(Boolean).join(" · ");
+  // the start point is shown here too: the place hint itself is inside the folded "More settings"
+  const where = start ? t("sumHere") + (start.acc ? " ±" + start.acc + (lang === "en" ? " m" : " м") : "") : t("sumCentre");
+  $("#moreSum").textContent = [v ? kzt(v) : t("noBudget"), ints.join(", "), modes.join(""), where]
+    .filter(Boolean).join(" · ");
 }
 
 function scooterHint() {
@@ -270,6 +273,7 @@ const GOOD_M = 30;     // stop waiting once the fix is this precise
 const WAIT_MS = 8000;  // or after this long, keep the best fix seen
 
 function drawStart() {
+  moreSum();  // every change of the start point passes here
   startLayer.clearLayers();
   if (!start) return;
   if (start.acc) L.circle([start.lat, start.lon], { radius: start.acc, color: "#2f6fd6", weight: 1, fillOpacity: .08 }).addTo(startLayer);
