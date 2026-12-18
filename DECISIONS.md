@@ -96,6 +96,17 @@ revision round) against ≈ $0.17 average for the planner alone — the critic i
 The first full critic eval stopped at case 1: the API balance ran out. `run_eval.py` now
 saves after every case and stops cleanly on API errors, so a rerun with `--add-to` continues.
 
+## 2026-12-18 — "No plan after 16 turns" again: the last turns may only submit (Aruzhan, Meyirzhan)
+
+On the live site a plan without the critic failed with "No plan after 16 turns": Gemini kept
+searching and checking until the limit, and the text warning 3 turns before the end did not stop
+it. The Gemini adapter now supports `tool_choice` (Meyirzhan), and on the last 2 turns without a
+plan the agent allows only `submit_itinerary` (Aruzhan). If that plan breaks a rule, the validator
+report shows it instead of the user getting no plan at all. Claude is not forced, because a forced
+tool call does not work together with thinking. A run that still ends without a plan now writes
+one line to the server log (model, turns, calls per tool), so the cause can be read on Render.
+Tests: 4 new.
+
 ## 2026-12-18 — The critic may fail; the plan must not (Aruzhan)
 
 With "second opinion" on, a request makes about twice as many model calls. On the server the main
