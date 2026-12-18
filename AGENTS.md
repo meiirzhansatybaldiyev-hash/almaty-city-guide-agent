@@ -33,6 +33,12 @@ Read `PLAN.md` first. Record every important decision in `DECISIONS.md`.
 7. Run `python -m pytest -q` before saying a task is done, and show the result.
 8. Don't add a dependency without a reason in `DECISIONS.md`.
 9. Keep `README.md` setup working from a clean machine (Windows + macOS/Linux commands).
+10. After any change in `guide/static/`, raise the version number in all four places at once:
+    `APP_VERSION` in `app.js`, `<meta name="app-version">` and the `?v=` links in `index.html`,
+    `VERSION` in `sw.js`. A test checks they match; a mismatch makes old cached pages break.
+11. Every page text goes into all three languages of `T` in `app.js` (ru, kk, en); a test checks it.
+12. Deploy (Render, manual) only when nobody is waiting for a plan: look at the Render log for a
+    recent `POST /api/plan/stream` first. A deploy restarts the server and cuts a running plan.
 
 ## Commands
 
