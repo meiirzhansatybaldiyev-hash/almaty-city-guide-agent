@@ -86,3 +86,17 @@ def test_daily_quota_is_not_retried():
     with pytest.raises(GeminiError):
         client.messages.create(model="g", messages=[{"role": "user", "content": "x"}])
     assert waits == []
+
+
+def test_tool_choice_forces_one_function():
+    http = FakeHttp([(200, call("submit_itinerary", GOOD)), (200, call("get_weather", {}))])
+    client = GeminiClient(api_key="k", http=http, sleep=lambda s: None)
+    tools = [{"name": "submit_itinerary", "description": "", "input_schema": {"type": "object"}}]
+    msgs = [{"role": "user", "content": "plan"}]
+    client.create(model="gemini-test", messages=msgs, tools=tools,
+                  tool_choice={"type": "tool", "name": "submit_itinerary"})
+    client.create(model="gemini-test", messages=msgs, tools=tools)
+    forced, free = http.bodies
+    assert forced["toolConfig"] == {"functionCallingConfig": {"mode": "ANY",
+                                                              "allowedFunctionNames": ["submit_itinerary"]}}
+    assert "toolConfig" not in free

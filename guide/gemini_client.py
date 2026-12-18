@@ -47,6 +47,16 @@ def is_gemini(model: str | None) -> bool:
     return bool(model) and model.startswith("gemini")
 
 
+def tool_config(tool_choice: dict) -> dict:
+    """Claude-style tool_choice → Gemini toolConfig. {"type": "tool", "name": X} forces a call of X."""
+    kind = tool_choice.get("type")
+    if kind == "tool":
+        return {"functionCallingConfig": {"mode": "ANY", "allowedFunctionNames": [tool_choice["name"]]}}
+    if kind == "any":
+        return {"functionCallingConfig": {"mode": "ANY"}}
+    return {"functionCallingConfig": {"mode": "AUTO"}}
+
+
 class GeminiClient:
     def __init__(self, api_key: str | None = None, http: Any | None = None, sleep=time.sleep):
         self.api_key = api_key or os.getenv("GEMINI_API_KEY", "").strip()
@@ -60,7 +70,8 @@ class GeminiClient:
 
     # --- request ------------------------------------------------------------------------
     def create(self, *, model: str, messages: list, system: Any = None, tools: list | None = None,
-               max_tokens: int = 8000, output_config: dict | None = None, **_ignored: Any) -> Any:
+               max_tokens: int = 8000, output_config: dict | None = None, tool_choice: dict | None = None,
+               **_ignored: Any) -> Any:
         body: dict[str, Any] = {"contents": to_contents(messages),
                                 "generationConfig": {"maxOutputTokens": max_tokens}}
         sys_text = system_text(system)
@@ -70,6 +81,8 @@ class GeminiClient:
             body["tools"] = [{"functionDeclarations": [
                 {"name": t["name"], "description": t.get("description", ""),
                  "parametersJsonSchema": t["input_schema"]} for t in tools]}]
+        if tools and tool_choice:
+            body["toolConfig"] = tool_config(tool_choice)
         fmt = (output_config or {}).get("format")
         if fmt and fmt.get("type") == "json_schema":
             body["generationConfig"].update(responseMimeType="application/json",
