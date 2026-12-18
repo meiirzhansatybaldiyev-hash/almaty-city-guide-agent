@@ -151,6 +151,9 @@ hint sat inside the folded "More settings" and the map is folded until a plan ex
 showed it. The summary line under "More settings" now ends with the start point ("📍 from you ±25
 m" / "📍 from the centre"), and a blocked site says so and how to allow it, instead of silently
 starting in the centre.
+Update (Daulet): the team asked that the page asks on every visit, so the "do not ask again after a
+no" memory is gone. A site the browser itself blocks still cannot show the prompt (browsers do not
+let a page override that); there the page says how to allow it.
 
 ## 2026-12-18 — Sport and universities (Daulet); rubric: two new interests
 `scripts/fetch_places.py --only sport,university` adds OSM fitness centres, sports centres,
