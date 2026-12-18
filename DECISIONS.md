@@ -136,6 +136,11 @@ points more than 40 km from the centre (then the start is the centre, and the pa
 Update: the page now looks for the user on open, without a click. It does not ask again after
 a "no" (remembered in localStorage; the 📍 button still asks), skips shared-plan links and sites
 the browser already blocks, and a point picked by hand wins over a search still running.
+Update (Aruzhan, Meyirzhan): "geolocation is not found automatically" — it was found, but the
+hint sat inside the folded "More settings" and the map is folded until a plan exists, so nothing
+showed it. The summary line under "More settings" now ends with the start point ("📍 from you ±25
+m" / "📍 from the centre"), and a blocked site says so and how to allow it, instead of silently
+starting in the centre.
 
 ## 2026-12-18 — Sport and universities (Daulet); rubric: two new interests
 `scripts/fetch_places.py --only sport,university` adds OSM fitness centres, sports centres,
