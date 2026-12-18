@@ -38,3 +38,17 @@ def test_every_text_the_page_asks_for_exists():
     used = set(re.findall(r'data-i18n="(\w+)"', HTML))
     used |= set(re.findall(r'\bt\("(\w+)"\)', JS))
     assert used - ru == set(), f"texts used but not defined: {sorted(used - ru)}"
+
+
+def test_shared_plans_cannot_inject_html():
+    """A share link carries a whole plan that anyone can write by hand (XSS).
+
+    Map tooltips are HTML in Leaflet, so plan texts there must be escaped; render() must clean
+    numbers, coordinates and links first; a source link must be http(s), never javascript:.
+    """
+    for call in re.findall(r"\.bind(?:Tooltip|Popup)\((`[^`]*`)", JS):
+        assert re.search(r"\$\{(?!esc\(|i \+ 1\}|t\()", call) is None, f"unescaped text in {call}"
+    body = JS[JS.index("function render(data"):]
+    assert body.index("cleanPlan(data)") < body.index("innerHTML")
+    assert "s.source_url = safeUrl(s.source_url)" in JS
+    assert "^https?:" in JS[JS.index("const safeUrl"):][:80]
