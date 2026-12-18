@@ -3,7 +3,7 @@
 
 // An old page from a cache with this newer script: load the current page once instead of breaking.
 // APP_VERSION must equal <meta name="app-version"> in index.html (and the ?v= of the links there).
-const APP_VERSION = "14";
+const APP_VERSION = "15";
 if (document.querySelector('meta[name="app-version"]')?.content !== APP_VERSION) {
   if (!sessionStorage.freshTry) {
     sessionStorage.freshTry = "1";
@@ -300,18 +300,17 @@ function setStart(lat, lon, acc, label) {
 }
 
 // The first GPS fix is often coarse (Wi-Fi / cell); watch for a few seconds and keep the best one.
-// auto = on page open: quiet on failure (start in the centre), and never asks again after a "no"
+// auto = on page open. It asks on every visit; only a site the browser blocks is not asked (it can't be)
 let locateRun = 0;  // a newer locate or a point picked by hand makes an older locate's result stale
 function locate(auto = false) {
   if (!navigator.geolocation) { if (!auto) $("#locHint").textContent = t("locFail"); return; }
-  if (!auto) localStorage.removeItem("geoDenied");
   const run = ++locateRun;
   $("#locHint").textContent = t("locating");
   let best = null, id = null, done = false;
   const finish = err => {
     if (done) return;
     done = true; navigator.geolocation.clearWatch(id); clearTimeout(timer);
-    if (err?.code === 1) { localStorage.geoDenied = "1"; geoOff = true; }  // PERMISSION_DENIED
+    if (err?.code === 1) geoOff = true;  // PERMISSION_DENIED
     if (run !== locateRun) return;
     if (best) setStart(best.latitude, best.longitude, best.accuracy, "fromHere");
     else if (!start) { drawStart(); $("#locHint").textContent = t(err?.code === 1 ? "geoBlocked" : "locFail"); }
@@ -324,12 +323,12 @@ function locate(auto = false) {
   }, err => finish(err), { enableHighAccuracy: true, maximumAge: 0, timeout: WAIT_MS });
 }
 
-// On page open: find the user without a click, unless they said no before, the page is a shared
-// plan, or the browser already blocks geolocation for this site.
+// On page open: ask for the location on every visit, unless the page is a shared plan or the
+// browser blocks geolocation for this site (then no prompt can be shown; the page says how to allow it).
 async function autoLocate() {
   if (!navigator.geolocation || !isSecureContext || location.hash.length > 1) return;
   const blocked = () => { geoOff = true; $("#locHint").textContent = t("geoBlocked"); moreSum(); };  // say why, not just "centre"
-  if (localStorage.geoDenied) return blocked();
+  localStorage.removeItem("geoDenied");  // an older version remembered a "no" and stopped asking
   try {
     const p = await navigator.permissions?.query({ name: "geolocation" });
     if (p?.state === "denied") return blocked();
