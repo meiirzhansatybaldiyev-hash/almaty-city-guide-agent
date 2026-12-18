@@ -84,3 +84,26 @@ def test_trace_is_json_serialisable():
     client = FakeClient([response(tool_use("c", "submit_itinerary", GOOD))])
     res = plan_day(REQ, client=client, corpus=corpus(), weather_fn=dry_weather, model="test-model")
     json.dumps(res.to_dict(), ensure_ascii=False)
+
+
+def test_gemini_must_submit_on_the_last_turns():
+    """A model that keeps searching gets forced to submit instead of failing with 'No plan'."""
+    from guide import agent
+    from tests.fakes import FakeClient, corpus, dry_weather, response, tool_use
+
+    searching = agent.MAX_TURNS - agent.FORCE_SUBMIT_TURNS
+    client = FakeClient([response(tool_use(f"w{i}", "get_weather", {"date": "2026-12-19"}))
+                         for i in range(searching)] + [response(tool_use("s", "submit_itinerary", GOOD))])
+    res = plan_day(REQ, client=client, corpus=corpus(), weather_fn=dry_weather, model="gemini-test")
+    assert res.error is None and res.itinerary is not None
+    choices = [r.get("tool_choice") for r in client.requests]
+    assert choices[:searching] == [None] * searching
+    assert choices[searching] == {"type": "tool", "name": "submit_itinerary"}
+
+
+def test_claude_is_never_forced():
+    from tests.fakes import FakeClient, corpus, dry_weather, response, tool_use
+
+    client = FakeClient([response(tool_use("s", "submit_itinerary", GOOD))])
+    plan_day(REQ, client=client, corpus=corpus(), weather_fn=dry_weather, model="claude-test")
+    assert "tool_choice" not in client.requests[0]

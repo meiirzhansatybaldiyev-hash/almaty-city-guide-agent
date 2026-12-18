@@ -25,6 +25,7 @@ DEFAULT_MODEL = "claude-opus-5-5"
 FALLBACK_MODELS = {"claude-opus-5-5", "claude-fable-5-2", "claude-fable-5-1", "claude-opus-5", "claude-sonnet-5-5"}
 MAX_TURNS = 16
 WRAP_UP_TURNS = 3  # warn the model this many turns before the limit
+FORCE_SUBMIT_TURNS = 2  # on the last turns without a plan, Gemini must call submit_itinerary
 REVISION_TURNS = 8  # extra turns only after the critic asks for a revision
 # input_tokens counts only uncached input; cached prefix tokens are reported separately
 USAGE_FIELDS = ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens", "output_tokens")
@@ -122,7 +123,7 @@ def edit_message(edit: dict | None) -> str:
     )
 
 
-def _create(client: Any, model: str, messages: list, effort: str) -> Any:
+def _create(client: Any, model: str, messages: list, effort: str, tool_choice: dict | None = None) -> Any:
     kwargs: dict[str, Any] = dict(
         model=model,
         max_tokens=16000,
@@ -135,6 +136,8 @@ def _create(client: Any, model: str, messages: list, effort: str) -> Any:
     if model in FALLBACK_MODELS:
         kwargs["betas"] = ["server-side-fallback-2026-07-01"]
         kwargs["fallbacks"] = "default"
+    if tool_choice:
+        kwargs["tool_choice"] = tool_choice
     return client.beta.messages.create(**kwargs)
 
 
@@ -171,8 +174,12 @@ def plan_day(
     while turn < max_turns:
         turn += 1
         result.turns = turn
+        # Gemini sometimes keeps searching until the limit ("No plan after 16 turns"): on the last
+        # turns it may only submit. Not for Claude: a forced tool call does not mix with thinking.
+        force = is_gemini(model) and result.itinerary is None and max_turns - turn < FORCE_SUBMIT_TURNS
         try:
-            resp = _create(client, model, messages, effort)
+            resp = _create(client, model, messages, effort,
+                           {"type": "tool", "name": "submit_itinerary"} if force else None)
         except Exception as exc:  # noqa: BLE001
             if best is None:
                 raise
