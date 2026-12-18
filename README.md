@@ -71,7 +71,9 @@ the plan as a timeline, a phone layout with a bottom bar, transport choice (walk
 taxi), "I'm here now" start point, live list of the agent's steps, weather / sunset chips,
 numbered map with a colour per transport mode, 2GIS / route / taxi links per stop, "replace this
 stop" (by the agent, with a wish) or "similar place" (instant, no LLM), "shift the day an hour earlier / later" (re-checked without the LLM), "add to calendar"
-(.ics), route links to 2GIS, saved plans, share link (also to Telegram), dark theme, RU / KZ / EN.
+(.ics), route links to 2GIS, saved plans (with "clear"), share link (also to Telegram), dark theme, RU / KZ / EN.
+The "more settings" line shows the chosen start point ("📍 from you ±25 m", "📍 from the chosen
+point", "📍 from the centre").
 
 **Install on a phone (PWA).** Open the site over HTTPS (or `localhost`) in Chrome (Android) →
 menu → "Add to home screen" / "Install app"; on iPhone Safari → Share → "Add to Home Screen".
@@ -84,6 +86,22 @@ used up; identical requests are served from a cache for `GUIDE_CACHE_HOURS` (def
 model can answer, the site offers a ready example plan from `data/demo.json`
 (`python scripts/make_demo.py` remakes them).
 Any host that runs `uvicorn guide.app:app --host 0.0.0.0 --port $PORT` works.
+
+**If something goes wrong on the live site** (free Render plan):
+
+| What you see | Why | What to do |
+|---|---|---|
+| "Сервер просыпается…" for up to a minute | the free instance sleeps after 15 idle minutes | wait; the page asks again by itself (no model call is spent) |
+| "Сервер не ответил, пробую ещё раз…" | a deploy is swapping the server, or the network dropped | wait up to 30 s; then press "↻ Повторить" |
+| "Связь с сервером прервалась" with "↻ Повторить" | the connection broke in the middle of a plan | press "↻ Повторить" (this spends one more model run) |
+| "Критик не успел ответить…" above the plan | the critic hit the model's quota or timeout | the plan itself passed every check; try the critic later |
+| "📍 из центра (геолокация запрещена)" | the browser blocks location for the site | allow it with the icon left of the address, or pick the start on the map |
+| Error "429" / "quota" | the Gemini daily quota is used up | the backup model is tried; otherwise "Показать готовый пример" |
+
+The page asks for the location on every visit. A run that still ends without a plan writes one
+line to the Render log (`no plan: model=… turns=… tools: …`), and stream errors start with
+`plan error`. Before a deploy, check the log for a running `POST /api/plan/stream`: a deploy cuts it.
+Open the site a minute before a demo so the free server is awake.
 
 Command line:
 
