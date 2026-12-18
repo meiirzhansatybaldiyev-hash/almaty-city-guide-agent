@@ -363,3 +363,13 @@ taxi cost = base + per-km estimate. Good enough to catch impossible plans; OSRM 
 ## 2026-12-09 — Validator is deterministic and shared by the app and the eval
 One source of truth for "is this plan valid". The agent gets the validator's hard errors back
 once and may fix the plan (self-correction).
+
+## 2026-12-18 — Shared links are untrusted input (XSS fix)
+
+A share link (`#z=` / `#p=`) carries the whole plan, and anyone can write one by hand. The project
+check found that a stop name went unescaped into the Leaflet map tooltip (Leaflet treats it as HTML),
+so a crafted link could run script on the site and read the access code saved in `localStorage`.
+Fix: the tooltip text is escaped, and `render()` first calls `cleanPlan()`: numbers and coordinates
+are forced to numbers, an unknown travel mode becomes "start", and a source link must be `http(s)`
+(no `javascript:`). Texts were already escaped with `esc()`. Checked with a link carrying five
+different injections: none ran; the demo plans, swap and shift work as before. A test guards it.

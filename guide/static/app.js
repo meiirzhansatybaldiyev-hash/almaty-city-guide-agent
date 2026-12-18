@@ -3,7 +3,7 @@
 
 // An old page from a cache with this newer script: load the current page once instead of breaking.
 // APP_VERSION must equal <meta name="app-version"> in index.html (and the ?v= of the links there).
-const APP_VERSION = "18";
+const APP_VERSION = "19";
 if (document.querySelector('meta[name="app-version"]')?.content !== APP_VERSION) {
   if (!sessionStorage.freshTry) {
     sessionStorage.freshTry = "1";
@@ -355,7 +355,7 @@ function drawMap(it, places) {
     if (!p) { markers.push(null); return; }
     const ll = [p.lat, p.lon];
     const m = L.marker(ll, { icon: L.divIcon({ className: "", html: `<div class="num-marker">${i + 1}</div>`, iconSize: [28, 28], iconAnchor: [14, 14] }) })
-      .bindTooltip(`${i + 1}. ${s.name}`).addTo(layer);
+      .bindTooltip(`${i + 1}. ${esc(s.name)}`).addTo(layer);
     m.on("click", () => highlight(i, true));
     markers.push(m);
     if (prev) {
@@ -430,7 +430,30 @@ function dayRoute(data) {
   return `<div class="actions day-route"><a href="${gisRoute(pts, "car")}" target="_blank" rel="noopener">🗺 ${t("gisDay")}</a></div>`;
 }
 
+// A plan can come from a shared link (#z=/#p=) that anyone can write by hand. Texts are escaped
+// with esc() where they are shown; here numbers, coordinates and links are forced to safe values,
+// because they go into HTML and href without esc().
+const num = v => (Number.isFinite(+v) ? +v : null);
+const safeUrl = u => (/^https?:\/\//i.test(String(u ?? "")) ? String(u) : "");
+function cleanPlan(data) {
+  const it = data.itinerary || (data.itinerary = { stops: [] });
+  it.stops = Array.isArray(it.stops) ? it.stops : [];
+  for (const s of it.stops) {
+    if (!Object.hasOwn(MODES, s.travel_mode)) s.travel_mode = "start";
+    for (const k of ["travel_min", "travel_cost_kzt", "est_cost_kzt"]) s[k] = num(s[k]) ?? 0;
+    s.source_url = safeUrl(s.source_url);
+  }
+  it.total_cost_kzt = num(it.total_cost_kzt);
+  if (data.report) data.report.computed_cost_kzt = num(data.report.computed_cost_kzt);
+  data.places = (Array.isArray(data.places) ? data.places : []).map(p =>
+    p && num(p.lat) != null && num(p.lon) != null ? { ...p, lat: +p.lat, lon: +p.lon } : null);
+  data.turns = num(data.turns);
+  if (data.trace && !Array.isArray(data.trace)) data.trace = null;
+  return data;
+}
+
 function render(data, request, fromLink = false, note = "") {
+  cleanPlan(data);
   current = { result: data, request };
   swapSkip = {};
   document.body.classList.add("has-plan");
@@ -752,7 +775,7 @@ async function loadFromHash() {
     let bytes = unb64(m[2]);
     if (m[1] === "z") bytes = await pipe(bytes, new DecompressionStream("deflate-raw"));
     const { q, r } = JSON.parse(new TextDecoder().decode(bytes));
-    start = q?.start_lat ? { lat: q.start_lat, lon: q.start_lon } : null;
+    start = num(q?.start_lat) != null && num(q?.start_lon) != null ? { lat: +q.start_lat, lon: +q.start_lon } : null;
     render(r, q, true);
   } catch (e) { console.warn("bad shared link", e); }
 }
