@@ -18,7 +18,7 @@ const T = {
   ru: {
     title: "Гид по Алматы", subtitle: "Один день в городе: погода, часы работы, маршрут и бюджет",
     heroTitle: "Один день в Алматы — маршрут за минуту", heroSub: "Опишите свой день. Агент проверит погоду, часы работы, дорогу и бюджет.",
-    more: "Ещё настройки", inMountains: "в горах", edit: "Изменить", mapBtn: "Карта", stops: "мест", modesN: "видов транспорта",
+    more: "Ещё настройки", inMountains: "в горах", edit: "Изменить", mapBtn: "Карта", stops: { one: "место", few: "места", many: "мест", other: "места" }, modesN: "видов транспорта",
     presets: "Быстрый старт", what: "Что хотите?", date: "Дата", from: "С", to: "До", budget: "Бюджет",
     interests: "Интересы", transport: "Транспорт", here: "Я сейчас здесь",
     fromCentre: "Старт из центра (Панфиловский парк)", fromHere: "Старт от вас",
@@ -88,7 +88,7 @@ const T = {
   en: {
     title: "Almaty City Guide", subtitle: "One day in the city: weather, opening hours, route and budget",
     heroTitle: "One day in Almaty — a route in a minute", heroSub: "Describe your day. The agent checks the weather, opening hours, travel and budget.",
-    more: "More settings", inMountains: "mountains", edit: "Edit", mapBtn: "Map", stops: "places", modesN: "transport modes",
+    more: "More settings", inMountains: "mountains", edit: "Edit", mapBtn: "Map", stops: { one: "place", other: "places" }, modesN: "transport modes",
     presets: "Quick start", what: "What would you like?", date: "Date", from: "From", to: "To", budget: "Budget",
     interests: "Interests", transport: "Transport", here: "I'm here now",
     fromCentre: "Start in the centre (Panfilov Park)", fromHere: "Start from you",
@@ -193,6 +193,14 @@ function buildChips() {
 }
 
 // one line under "More settings": what is chosen without opening it
+// "3 места", "5 мест", "1 place": a T entry may be a word or {one, few, many, other} by Intl.PluralRules
+function plural(n, key) {
+  const forms = T[lang][key];
+  if (typeof forms === "string") return forms;
+  const rule = new Intl.PluralRules({ ru: "ru", kk: "kk", en: "en" }[lang] || "en").select(n);
+  return forms[rule] ?? forms.other;
+}
+
 function moreSum() {
   const v = Number(f.budget_kzt.value);
   const ints = [...document.querySelectorAll("#interests input:checked")].map(i => INTERESTS[i.value][LI[lang]]);
@@ -463,7 +471,7 @@ function render(data, request, fromLink = false, note = "") {
     ${note ? `<p class="msg wrn">${esc(note)}</p>` : ""}
     <div class="plan-head"><h2>${esc(it.title)}</h2>
       ${rep.score != null ? `<span class="score">${t("checks")}: ${Math.round(rep.score * 100)}%</span>` : ""}</div>
-    ${it.stops.length ? `<div class="stats"><span>📍 <b>${it.stops.length}</b> ${t("stops")}</span>
+    ${it.stops.length ? `<div class="stats"><span>📍 <b>${it.stops.length}</b> ${plural(it.stops.length, "stops")}</span>
       <span>🕒 <b>${esc(it.stops[0].arrive)}–${esc(it.stops.at(-1).leave)}</b></span>
       <span>💰 <b>≈ ${kzt(rep.computed_cost_kzt ?? it.total_cost_kzt)}</b></span></div>` : ""}
     ${weatherChips(data.weather, data.places)}
