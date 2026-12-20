@@ -11,7 +11,7 @@ plans for free with `python eval/run_eval.py --rescore <file>`.
 |---|---|---|
 | **agent** | tools: weather, place search over the OSM corpus, opening-hours check, travel time/cost; validator feedback for one fix round | ~18 tool calls |
 | **baseline** (knowledge) | the same model, one call, no tools, no data — like the team's first Gemini prototype | 1 |
-| **baseline_places** | one call, no tools, but the *whole* place list (969 places with ids, hours, est. costs, indoor flag) in the prompt | 1 |
+| **baseline_places** | one call, no tools, but the *whole* place list (969 places with ids, hours, est. costs, indoor flag; the corpus at the time of the run — it has 1069 since sport places and universities were added on 2026-12-18, so the live site now searches more places than these runs did) in the prompt | 1 |
 
 All three return the same JSON itinerary and are checked by the same deterministic validator
 (`guide/validator.py`, 9 pass/fail criteria, see PLAN.md).
