@@ -373,3 +373,7 @@ Fix: the tooltip text is escaped, and `render()` first calls `cleanPlan()`: numb
 are forced to numbers, an unknown travel mode becomes "start", and a source link must be `http(s)`
 (no `javascript:`). Texts were already escaped with `esc()`. Checked with a link carrying five
 different injections: none ran; the demo plans, swap and shift work as before. A test guards it.
+Agent mistake in that fix (found by the full check on 2026-12-20): `Number(null)` is 0, so a shared
+plan without a start point got the start (0, 0): the map zoomed out to the whole world and the 2GIS
+day route began in the ocean; a missing cost showed "0 ₸". `num()` now keeps null and "" empty.
+Checked in the browser with links with and without a start point; the static test could not see it.

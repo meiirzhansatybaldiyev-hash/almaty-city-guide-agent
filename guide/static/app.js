@@ -3,7 +3,7 @@
 
 // An old page from a cache with this newer script: load the current page once instead of breaking.
 // APP_VERSION must equal <meta name="app-version"> in index.html (and the ?v= of the links there).
-const APP_VERSION = "19";
+const APP_VERSION = "20";
 if (document.querySelector('meta[name="app-version"]')?.content !== APP_VERSION) {
   if (!sessionStorage.freshTry) {
     sessionStorage.freshTry = "1";
@@ -433,7 +433,8 @@ function dayRoute(data) {
 // A plan can come from a shared link (#z=/#p=) that anyone can write by hand. Texts are escaped
 // with esc() where they are shown; here numbers, coordinates and links are forced to safe values,
 // because they go into HTML and href without esc().
-const num = v => (Number.isFinite(+v) ? +v : null);
+// null and "" stay empty: Number(null) is 0, which would put the start point at (0, 0)
+const num = v => (v == null || v === "" || !Number.isFinite(+v) ? null : +v);
 const safeUrl = u => (/^https?:\/\//i.test(String(u ?? "")) ? String(u) : "");
 function cleanPlan(data) {
   const it = data.itinerary || (data.itinerary = { stops: [] });
