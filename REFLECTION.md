@@ -45,11 +45,18 @@ Each case is described in `DECISIONS.md` ("Agent mistake").
 | The calm map tiles (CARTO) showed "API KEY REQUIRED". | A screenshot of the map. | Free services change their terms; check them before you rely on them. We switched to OSM tiles with a CSS filter. |
 | A live Gemini run spent 10 of 16 turns searching for "Kazakh food" and gave no plan. | Watching the new live progress list. | The data used `cuisine=regional`; search now maps food words to it. The live step list made the problem visible at once. |
 | Adding transport modes changed how the validator checks travel, so the baselines' feasible and budget scores moved (the agent stayed at 100 %). | Rescoring the saved results with `--rescore` (no API cost). | Re-run the eval after any change to the grader and write down what moved. |
+| The new look broke the site for people who had opened it before: an old page from the cache ran with the new script. | A team member saw an error on a phone; a fresh tab worked. | Every release now has one version number in four places, and a test checks they match. |
+| "No plan after 16 turns" came back on the live site, without the critic. | The Render log, after we added one line per failed run with the tools it used. | Gemini must now submit on its last two turns. A log line that says *why* is worth more than a stack trace. |
+| A valid plan was thrown away when the critic hit the quota or a timeout. | A screenshot of the error right after the critic was turned on. | A second, optional agent must never break the first one's result. |
+| "Failed to fetch" for a user: the agent deployed while that user's plan was running, and the restart cut it. | Comparing the time of the error with the deploy time in the Render log. | Look at the log before each deploy; the page now waits for a restart and offers "try again". |
+| A shared link could run someone else's script on the site (XSS): a stop name went into the map tooltip as HTML. | A full check of the project before the defense, with a hand-made link. | Data in a link is user input. Tests had passed: they never tried a malicious plan. |
+| The XSS fix itself broke shared links without a start point: `Number(null)` is 0, so the map opened on the whole world. | The next full check, two days later, in the live site. | A fix needs the same real check as new code. Our new test read the code as text and could not see it. |
 | Smaller ones: venv creation failed on Windows (path too long), PowerShell broke quotes and Cyrillic output, the first git push hung on login. | Errors in the terminal. | Environment problems take real time; the README now has a Windows note. |
 
 A pattern: the agent's code usually **ran**, and the tests passed. The mistakes were in *meaning*:
 missing data, a wrong number, a matcher that was too lenient. We found them only by looking at real
-outputs.
+outputs. In the last week the pattern was the same on the live site: the tests were green while real
+users got errors from caching, deploy timing and a crafted link.
 
 ## What we would do differently
 
