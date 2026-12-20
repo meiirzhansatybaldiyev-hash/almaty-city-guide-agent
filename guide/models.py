@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+import re
 from datetime import date, time
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 INTEREST_CATEGORIES: dict[str, set[str]] = {
     "museums": {"museum", "gallery"},
@@ -34,7 +35,7 @@ class TripRequest(BaseModel):
     date: date
     start_time: time = time(10, 0)
     end_time: time = time(20, 0)
-    budget_kzt: int | None = None
+    budget_kzt: int | None = Field(default=None, ge=0)
     interests: list[str] = Field(default_factory=list)
     with_kids: bool = False
     transport: list[Mode] = Field(default_factory=lambda: list(DEFAULT_MODES),
@@ -43,6 +44,11 @@ class TripRequest(BaseModel):
     start_lat: float | None = None
     start_lon: float | None = None
 
+    @model_validator(mode="after")
+    def _check_window(self) -> TripRequest:
+        if minutes(self.end_time) <= minutes(self.start_time):
+            raise ValueError("end_time must be later than start_time on the same day")
+        return self
 
     @field_validator("transport", mode="before")
     @classmethod
@@ -71,6 +77,12 @@ class Stop(BaseModel):
     why: str = ""
     source_url: str | None = None
 
+    @field_validator("arrive", "leave")
+    @classmethod
+    def _check_time(cls, value: str) -> str:
+        hhmm_to_time(value)
+        return value
+
 
 class Itinerary(BaseModel):
     title: str
@@ -82,8 +94,9 @@ class Itinerary(BaseModel):
 
 
 def hhmm_to_time(s: str) -> time:
-    h, m = s.strip().split(":")[:2]
-    return time(int(h) % 24, int(m))
+    if not re.fullmatch(r"[0-9]{2}:[0-9]{2}", s):
+        raise ValueError("Expected time in HH:MM format")
+    return time(int(s[:2]), int(s[3:]))
 
 
 def minutes(t: time) -> int:

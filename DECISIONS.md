@@ -373,3 +373,10 @@ Fix: the tooltip text is escaped, and `render()` first calls `cleanPlan()`: numb
 are forced to numbers, an unknown travel mode becomes "start", and a source link must be `http(s)`
 (no `javascript:`). Texts were already escaped with `esc()`. Checked with a link carrying five
 different injections: none ran; the demo plans, swap and shift work as before. A test guards it.
+
+## 2026-12-20 — Validate trip inputs and align map lookup with itinerary checks (Codex)
+
+Reject negative budgets, non-increasing day windows and invalid HH:MM stop times
+during model validation. A shift with 10:65 previously raised HTTP 500 and 34:00
+wrapped to 10:00. Use the validator's place resolver for map data so stops matched
+by name also receive coordinates. The evaluation criteria are unchanged.
