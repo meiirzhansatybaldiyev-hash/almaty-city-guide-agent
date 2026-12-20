@@ -25,8 +25,10 @@ The first prototype (Gemini, places hard-coded in the prompt) is kept in
 
 ## What it does
 
-- Input: free-text request (RU / EN) + date, time window, budget (KZT), interests, walking-only, with kids.
-- The agent (Claude, tool use) calls `get_weather`, `search_places`, `check_open`, `travel`,
+- Input: free-text request (RU / KZ / EN) + date, time window, budget (KZT), interests, allowed
+  transport (walk, bus, metro, scooter, own car, taxi), with kids, start point (geolocation or a
+  point on the map). The plan comes back in the chosen language.
+- The agent (Claude or Gemini, tool use) calls `get_weather`, `search_places`, `check_open`, `travel`,
   then `submit_itinerary`.
 - Optional second agent, the **critic** (`--critic` / "Второе мнение" checkbox): reviews the plan
   like a local guide (meal times, variety, pace, fit to the request) with read-only tools; the
