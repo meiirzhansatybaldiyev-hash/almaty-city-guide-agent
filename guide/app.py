@@ -142,16 +142,17 @@ def _result_json(res) -> dict:
 
 def _with_places(out: dict, it: Itinerary) -> dict:
     corpus = default_corpus()
-    stops = it.stops
-    out["points"] = [  # coordinates for the map
-        {"name": s.name, "lat": corpus[s.place_id].lat, "lon": corpus[s.place_id].lon}
-        for s in stops if s.place_id in corpus
+    places = [validator.resolve(s.place_id, s.name, corpus) for s in it.stops]
+    out["points"] = [
+        {"name": s.name, "lat": p.lat, "lon": p.lon}
+        for s, p in zip(it.stops, places)
+        if p is not None
     ]
-    # per-stop extras for the UI: coordinates, indoor flag, category
+    # Keep indices aligned with stops even when a place is unknown.
     out["places"] = [
         {"lat": p.lat, "lon": p.lon, "category": p.category, "indoor": p.indoor}
-        if (p := corpus.get(s.place_id or "")) else None
-        for s in stops
+        if p is not None else None
+        for p in places
     ]
     return out
 
