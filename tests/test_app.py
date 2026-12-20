@@ -211,3 +211,36 @@ def test_failure_summary_counts_tools_for_the_log(monkeypatch, capsys):
     TestClient(app_mod.app).post("/api/plan", json={"text": "x", "date": "2026-12-19"})
     line = capsys.readouterr().out
     assert "turns=16" in line and "search_places×3, check_open×1" in line and "tool errors: 1" in line
+
+
+@pytest.mark.parametrize("field,value", [("arrive", "10:65"), ("leave", "34:00"), ("leave", "12:30:00")])
+def test_shift_rejects_invalid_times(monkeypatch, field, value):
+    monkeypatch.setattr(app_mod, "_weather_or_empty", lambda day: {})
+    stop = {"name": "Музей", "arrive": "10:00", "leave": "11:00", field: value}
+    body = {"request": REQ, "itinerary": {"title": "", "summary": "", "stops": [stop]}, "minutes": 60}
+    response = TestClient(app_mod.app, raise_server_exceptions=False).post("/api/shift", json=body)
+    assert response.status_code == 422
+    assert response.json()["detail"][0]["loc"][-1] == field
+
+
+@pytest.mark.parametrize("changes", [
+    {"budget_kzt": -1},
+    {"start_time": "19:00", "end_time": "10:00"},
+    {"start_time": "10:00", "end_time": "10:00"},
+])
+def test_invalid_request_rejected_before_planning(monkeypatch, changes):
+    monkeypatch.setattr(app_mod, "plan_day", lambda *args, **kwargs: AgentResult(None, None, error="stop"))
+    response = TestClient(app_mod.app).post("/api/plan", json={**REQ, **changes})
+    assert response.status_code == 422
+
+
+@pytest.mark.parametrize("place_id", [None, "unknown"])
+def test_shift_maps_places_resolved_by_name(monkeypatch, place_id):
+    monkeypatch.setattr(app_mod, "_weather_or_empty", lambda day: {})
+    place = next(iter(app_mod.default_corpus().values()))
+    stop = {"name": place.name, "place_id": place_id, "arrive": "10:00", "leave": "11:00"}
+    body = {"request": {**REQ, "budget_kzt": 0}, "itinerary": {"title": "", "summary": "", "stops": [stop]}, "minutes": 60}
+    data = TestClient(app_mod.app).post("/api/shift", json=body).json()
+    assert data["report"]["checks"]["grounded"]
+    assert data["points"] == [{"name": place.name, "lat": place.lat, "lon": place.lon}]
+    assert data["places"][0]["lat"] == place.lat
