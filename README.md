@@ -162,7 +162,12 @@ anthropic, FastAPI, Uvicorn, Pydantic, httpx, python-dotenv, pytest; Leaflet for
 | `guide/tools.py` | Tool schemas and their implementation |
 | `guide/validator.py` | 9 rubric checks, shared by app and eval |
 | `guide/baseline.py` | No-tools baseline |
+| `guide/gemini_client.py` | Gemini adapter: the same agent calls on Google Gemini (used by the live site) |
+| `guide/swap.py` | "Similar place": swap one stop for a nearby one without the LLM |
+| `guide/places.py`, `guide/opening_hours.py`, `guide/geo.py`, `guide/weather.py` | Tool implementations: place search, opening hours, travel time and cost, weather |
+| `data/` | Places (OSM), metro, hand-written price estimates, example plans |
+| `scripts/` | Build the data: places, metro, example plans, app icons |
 | `guide/app.py`, `guide/static/` | Web app |
 | `eval/` | Test cases and evaluation script |
-| `tests/` | Unit tests (offline) |
+| `tests/` | Unit tests (offline, no API key) |
 | `PLAN.md`, `AGENTS.md`, `DECISIONS.md`, `REFLECTION.md`, `agent-logs/` | Course deliverables |
