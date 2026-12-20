@@ -27,6 +27,12 @@ A local web app. The user writes a request in free text (RU/EN/KZ), optionally f
 An **LLM agent with tool use** (Claude API, manual agent loop). The model does not invent
 places: it must call tools over our own data and services.
 
+**Model in practice (update, December).** The eval in `eval/REPORT.md` was run on Claude. When the
+API balance ran out, we added `guide/gemini_client.py`, which translates the same agent calls to
+Google Gemini, so the code and the tools did not change. The live site runs on Gemini's free tier
+(`gemini-3.5-flash`, backup `gemini-3.1-flash-lite`, about 20 plans a day). The reasons are in
+`DECISIONS.md`.
+
 | Tool | What it does | Source |
 |---|---|---|
 | `get_weather(date)` | hourly temperature / rain probability, or a climate average if the date is too far | Open-Meteo (free, no key) |
@@ -78,7 +84,7 @@ request → planner agent (tools) → validator ─┬─ errors → planner fix
 
 Python 3.12, FastAPI + one static HTML page with Leaflet (OSM tiles), `anthropic` SDK,
 `pydantic`, `httpx`, `pytest`. No database: the corpus is a JSON file built by a script.
-Secrets only through `.env` (`ANTHROPIC_API_KEY`), never committed.
+Secrets only through `.env` (`ANTHROPIC_API_KEY` or `GEMINI_API_KEY`), never committed. Hosting: Render, free plan.
 
 ## 6. MVP (checkpoint) and stretch goals
 
